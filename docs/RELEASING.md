@@ -61,3 +61,17 @@ keytool -genkeypair -keystore "$env:USERPROFILE\.kanso-keys\kanso-release.jks" -
 workflow จะ fail ถ้า tag ไม่ตรงกับ `version` ใน `nsh.json` หรือยังไม่ได้ตั้ง secrets
 
 ออก release จากเครื่องตัวเองก็ได้ (ใช้ key ใน `~/.kanso-keys`): `./scripts/release.ps1 -Publish`
+
+ถ้าสร้าง release จากเครื่องไปแล้ว ค่อย push tag ทีหลังก็ได้: workflow จะเห็นว่า release ของ tag นั้นมีอยู่แล้วและข้ามการ build (ไม่ fail แม้ยังไม่ได้ตั้ง secrets) ส่วน `gh release create` ใน `release.ps1` จะสร้าง tag บน GitHub ให้เองที่ `main` ล่าสุด
+
+## pre-release (beta)
+
+- **จากเครื่อง:** `./scripts/release.ps1 -Publish -Prerelease -Title "Kanso 0.0.1 Beta"` (`-Title` ไม่ใส่ก็ได้ ค่าเริ่มต้นคือ `Kanso <version>`)
+- **ผ่าน workflow:** push tag ที่มี suffix เช่น `v0.0.2-beta.1` (ต้องตั้ง `"version": "0.0.2-beta.1"` ใน `nsh.json` ให้ตรงกับ tag) หรือสั่ง Run workflow **Release** เองพร้อมใส่ `tag` และติ๊ก `prerelease`
+- เวอร์ชันที่มี suffix (`-beta.1`, `-rc.1` ฯลฯ) จะถูกทำเป็น pre-release อัตโนมัติทั้งใน workflow และ `release.ps1`
+
+**updater กับ pre-release:** updater ของ nsh อ่าน `https://github.com/Steper158X/kanso/releases/latest/download/latest.json` และ GitHub นับ "latest" เฉพาะ release ปกติ (ไม่นับ pre-release และ draft) ดังนั้น
+
+- pre-release **จะไม่ถูกเสนอให้แอปที่ติดตั้งไว้** ทั้งผู้ใช้เวอร์ชันปกติและผู้ใช้ beta ผู้ทดสอบต้องดาวน์โหลดจากหน้า release เอง
+- ตอนที่มีแต่ pre-release (เช่น `v0.0.1`) แอปจะเช็คแล้วไม่เจออะไร (เงียบ ๆ ไม่ขึ้น error) จนกว่าจะออก release ปกติตัวแรก
+- พอออก release ปกติที่เวอร์ชันสูงกว่า แอป beta ที่ติดตั้งไว้จะได้รับอัปเดตตามปกติ

@@ -14,15 +14,22 @@
 
   Before each release, raise "version" (semver) and "build" in nsh.json.
 
+  -Prerelease publishes a GitHub pre-release (also implied by a version with a
+  suffix, such as 0.0.2-beta.1). The updater reads releases/latest, which skips
+  pre-releases: installed apps are not offered them (see docs/RELEASING.md).
+
 .EXAMPLE
   ./scripts/release.ps1                 # build into .nsh/release/<version>
   ./scripts/release.ps1 -Publish        # also create the GitHub release v<version>
+  ./scripts/release.ps1 -Publish -Prerelease -Title "Kanso 0.0.1 Beta"
   ./scripts/release.ps1 -Notes CHANGES.md -SkipTests
 #>
 param(
   [string]$Keys = (Join-Path $env:USERPROFILE ".kanso-keys"),
   [string]$Notes,
+  [string]$Title,
   [switch]$Publish,
+  [switch]$Prerelease,
   [switch]$SkipTests
 )
 
@@ -47,6 +54,8 @@ $app = Get-Content nsh.json -Raw | ConvertFrom-Json
 $version = $app.version
 $repo = $app.updater.github
 $tag = "v$version"
+if ($version -match '-') { $Prerelease = $true }
+if (-not $Title) { $Title = "Kanso $version" }
 $out = Join-Path $root ".nsh/release/$version"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -92,5 +101,6 @@ if ($Publish) {
   $visibility = gh repo view $repo --json visibility --jq .visibility
   if ($visibility -ne "PUBLIC") { Write-Warning "$repo is ${visibility}: installed apps cannot download its releases." }
   $notesArgs = if ($Notes) { @("--notes-file", $Notes) } else { @("--notes", "Kanso $version") }
-  Invoke-Step "GitHub release" { gh release create $tag @assets --repo $repo --title "Kanso $version" @notesArgs }
+  if ($Prerelease) { $notesArgs += "--prerelease" }
+  Invoke-Step "GitHub release" { gh release create $tag @assets --repo $repo --title $Title @notesArgs }
 }
