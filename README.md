@@ -14,6 +14,8 @@ favorites and offline downloads.
 Kanso does not play files from a local folder on its own: your music lives on
 the server, and Kanso is the app you listen with.
 
+![Kanso home page showing recently added, recently played and starred albums from the Navidrome demo server](docs/screenshots/en/home.webp)
+
 ## Contents
 
 - [Features](#features)
@@ -105,6 +107,8 @@ your music on it.
 
 Your library opens on the Home page.
 
+![The Connect your music server screen with server name, URL, username and password fields](docs/screenshots/en/setup.webp)
+
 ## How to use Kanso
 
 On a wide window, use the sidebar on the left. On a phone, use the tabs at the
@@ -119,6 +123,10 @@ Artists, Albums, Genres, Downloads and Profile.
    repeat, volume and the seek bar.
 4. Press the player bar (or the cover) to open the full screen player with
    lyrics and the queue.
+
+![An album page with Play all and Shuffle buttons, the track list, and the player bar at the bottom](docs/screenshots/en/album.webp)
+
+![The full screen player showing the album cover, song title and playback controls](docs/screenshots/en/now-playing.webp)
 
 ### Song menu
 
@@ -188,6 +196,8 @@ Sharing must be turned on in Navidrome (`ND_ENABLESHARING=true`).
 ## Settings
 
 Open **Settings** from the sidebar or the Settings tab.
+
+![The Settings dialog open on Appearance, with theme, display style, accent color, font and language options](docs/screenshots/en/settings.webp)
 
 | Section | What you can change |
 |---|---|
