@@ -3,7 +3,18 @@
   "id": "io.github.steper158x.kanso",
   "version": "0.0.1",
   "build": 1,
-  "icon": "assets/icon.png",
+  "icon": {
+    "windows": "assets/icon.png",
+    "macos": "assets/icon.png",
+    "linux": "assets/icon.png",
+    "ios": "assets/icon.png",
+    "web": "assets/icon.png",
+    "android": {
+      "foreground": "assets/android/foreground.png",
+      "background": "#F4F1EC",
+      "monochrome": "assets/android/monochrome.png"
+    }
+  },
   "dependencies": {
     "kanso-native": {
       "path": "ext/kanso-native"
