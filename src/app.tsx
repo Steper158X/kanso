@@ -46,7 +46,7 @@ import { useDownloads } from "./state/downloads";
 import { useServers } from "./state/servers";
 import { coverSource } from "./components/cover";
 import { initSettings, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
-import { openSettings, settingsDialog } from "./state/settings-dialog";
+import { openSettings, settingsOpen } from "./state/settings-dialog";
 import { toasts } from "./state/toasts";
 
 export { integratedTitleBar } from "./lib/title-bar";
@@ -232,7 +232,7 @@ const SIDEBAR: { route: Root | "settings"; label: MessageKey; icon: IconName }[]
 function Sidebar() {
   const nav = useNav();
   const active = (route: Root | "settings") => {
-    if (route === "settings") return settingsDialog() !== null;
+    if (route === "settings") return settingsOpen();
     const routes = nav.routes();
     return routes[0]?.name === route && (route !== "home" || routes.length === 1);
   };
@@ -291,7 +291,7 @@ function Sidebar() {
 function TabBar() {
   const nav = useNav();
   const root = () => nav.routes()[0]?.name;
-  const active = (route: TabRoute) => settingsDialog() !== null ? route === "settings" : root() === route;
+  const active = (route: TabRoute) => settingsOpen() ? route === "settings" : root() === route;
   return (
     <View
       class={`flex-row border-t border-border pb-[env(safe-area-inset-bottom)] ${isGlass() ? "" : "bg-background"}`}

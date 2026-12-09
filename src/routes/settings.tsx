@@ -1,7 +1,7 @@
 import { DiscordPresence, Folders, type DriveSpace } from "kanso-native";
 import { formatBytes } from "../lib/format";
 import { appVersion, checkForUpdates } from "../lib/updates";
-import { effect, horizontalSizeClass, platform, Scroll, signal, Text, View, windowSize, type JSX } from "nsh";
+import { effect, horizontalSizeClass, platform, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
@@ -57,7 +57,7 @@ import {
   type Theme,
   type UiStyle,
 } from "../state/settings";
-import { closeSettings, openSettings, settingsDialog, type SettingsSection } from "../state/settings-dialog";
+import { closeSettings, openSettings, settingsOpen, settingsSection, type SettingsSection } from "../state/settings-dialog";
 import { toast } from "../state/toasts";
 import { belowTitleBar, centerBelowTitleBar, PopupDialog, TitleBarGap } from "../components/title-bar";
 
@@ -853,17 +853,24 @@ const SECTIONS = [
 export function SettingsDialog(props: { titleBarHeight?: number }) {
   const twoPane = () => windowSize().width >= 760;
   const fullScreen = () => windowSize().width < 900 || windowSize().height < 720;
-  const active = () => {
-    const dialog = settingsDialog();
-    return dialog ? dialog.section ?? (twoPane() ? "appearance" : undefined) : undefined;
-  };
+  const active = () => (settingsOpen() ? settingsSection() ?? (twoPane() ? "appearance" : undefined) : undefined);
   const sections = () =>
     SECTIONS.filter(({ id }) => (id !== "downloads" || useDownloads().available()) && (id !== "cache" || useCoverCache().available()));
   const selectedSection = () => sections().filter(({ id }) => id === active());
+  // The menu and the content's scroll view stay mounted while the dialog is open: switching sections
+  // swaps only the section inside, so the panel is not rebuilt.
+  const open = settingsOpen;
+  const showMenu = () => open() && (twoPane() || !active());
+  const showContent = () => selectedSection().length > 0;
+  let content: ScrollRef | undefined;
+  effect(() => {
+    active();
+    content?.scrollTo({ y: 0, animated: false });
+  });
 
   return (
     <Dialog
-      open={settingsDialog() !== null}
+      open={open()}
       accessibilityLabel={t("nav.settings")}
       animation="fade"
       onOpenChange={({ open }) => {
@@ -906,7 +913,7 @@ export function SettingsDialog(props: { titleBarHeight?: number }) {
           </Button>
         </View>
         <View class="min-h-0 flex-1 flex-row">
-          <If when={settingsDialog() && (twoPane() || !active())}>
+          <If when={showMenu()}>
             <Scroll
               testID="settings-menu"
               class={`${isGlass() ? "" : "bg-background"} ${twoPane() ? "w-62 shrink-0 border-r border-border" : "flex-1"}`}
@@ -934,16 +941,21 @@ export function SettingsDialog(props: { titleBarHeight?: number }) {
               </Each>
             </Scroll>
           </If>
-          <Each of={selectedSection()}>
-            {(section) => {
-              const Content = section().Content;
-              return (
-                <Scroll testID="settings-content" class={`min-w-0 flex-1 ${isGlass() ? "" : "bg-background"}`} contentClass="pb-5">
-                  <Content titleBarHeight={props.titleBarHeight} />
-                </Scroll>
-              );
-            }}
-          </Each>
+          <If when={showContent()}>
+            <Scroll
+              testID="settings-content"
+              ref={(node: ScrollRef) => (content = node)}
+              class={`min-w-0 flex-1 ${isGlass() ? "" : "bg-background"}`}
+              contentClass="pb-5"
+            >
+              <Each of={selectedSection()}>
+                {(section) => {
+                  const Content = section().Content;
+                  return <Content titleBarHeight={props.titleBarHeight} />;
+                }}
+              </Each>
+            </Scroll>
+          </If>
         </View>
       </View>
     </Dialog>
