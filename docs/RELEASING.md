@@ -67,7 +67,13 @@ workflow จะ fail ถ้า tag ไม่ตรงกับ `version` ใน 
 ## pre-release (beta)
 
 - **จากเครื่อง:** `./scripts/release.ps1 -Publish -Prerelease -Title "Kanso 0.0.1 Beta"` (`-Title` ไม่ใส่ก็ได้ ค่าเริ่มต้นคือ `Kanso <version>`)
-- **ผ่าน workflow:** push tag ที่มี suffix เช่น `v0.0.2-beta.1` (ต้องตั้ง `"version": "0.0.2-beta.1"` ใน `nsh.json` ให้ตรงกับ tag) หรือสั่ง Run workflow **Release** เองพร้อมใส่ `tag` และติ๊ก `prerelease`
+- **ผ่าน workflow:** push tag ที่มี suffix เช่น `v0.0.2-beta.1` (ต้องตั้ง `"version": "0.0.2-beta.1"` ใน `nsh.json` ให้ตรงกับ tag) หรือสั่ง Run workflow **Release** เองบน `main` พร้อมใส่ `tag` และติ๊ก `prerelease` (ไม่ต้องสร้าง tag ก่อน: ถ้ายังไม่มี release จะสร้าง tag ที่ commit ที่ build ให้เอง) ใส่ `title` และ `notes` (Markdown) ได้ด้วย เช่น
+
+  ```sh
+  gh workflow run release.yml --ref main -f tag=v0.0.1 -f prerelease=true -f title="Kanso 0.0.1 Beta" -f notes="$(cat notes.md)"
+  ```
+
+  อย่า push tag เดียวกันก่อนสั่ง run แบบนี้ เพราะการ push tag จะเริ่ม run อีกตัวที่ออกเป็น release ปกติ
 - เวอร์ชันที่มี suffix (`-beta.1`, `-rc.1` ฯลฯ) จะถูกทำเป็น pre-release อัตโนมัติทั้งใน workflow และ `release.ps1`
 
 **updater กับ pre-release:** updater ของ nsh อ่าน `https://github.com/Steper158X/kanso/releases/latest/download/latest.json` และ GitHub นับ "latest" เฉพาะ release ปกติ (ไม่นับ pre-release และ draft) ดังนั้น
