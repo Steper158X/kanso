@@ -1,0 +1,73 @@
+# Kanso
+
+แอปฟังเพลงจาก Navidrome/Subsonic เขียนด้วย [nsh](https://nsh.dev/docs) (TSX) รันบน Windows และ Android
+
+## พัฒนา
+
+```sh
+nsh run        # เปิดแอปแบบ hot reload
+nsh check      # type check (รวม cargo check ของ ext/kanso-native)
+nsh test       # รันเทสต์
+```
+
+## การอัปเดตอัตโนมัติ (auto-update)
+
+แอปใช้ updater ที่มากับ nsh (`nsh/updater`) โดยอ่าน GitHub Releases ของ repo นี้ (`nsh.json` → `"updater": { "github": "Steper158X/kanso" }`)
+
+- **ตอนเปิดแอป** (หลังเปิด 5 วินาที) และ**ทุก 6 ชั่วโมง**ที่แอปเปิดค้างไว้ แอปจะเช็ค `latest.json` ของ release ล่าสุดแบบเงียบ ๆ ถ้าเน็ตหลุด ยังไม่มี release หรือ manifest ผิด จะไม่แสดงอะไรและเช็คใหม่รอบหน้า
+- ถ้ามีเวอร์ชันใหม่ จะขึ้น prompt ของ nsh: Skip This Version / Remind Me Later / Install Update จากนั้นดาวน์โหลดเบื้องหลัง แล้วให้เลือก **Install and Relaunch** หรือ **Install on Quit** (ติ๊ก "Automatically download and install updates" ไว้ก็จะติดตั้งตอนปิดแอปโดยไม่ถาม) แต่ละเวอร์ชันจะถามแค่ครั้งเดียวต่อการเปิดแอปหนึ่งครั้ง
+- **Android** ติดตั้งเองไม่ได้ ปุ่ม Install Update จะเปิดลิงก์ APK ของ release นั้น
+- ปิดการเช็คอัตโนมัติได้ที่ Settings → Updates และกด "Check for updates" เพื่อเช็คเองได้
+- `latest.json` เซ็นด้วย `update.secret` แอปจะตรวจกับ `updater.publicKey` ใน `nsh.json` manifest ที่ลายเซ็นไม่ตรงจะถูกปฏิเสธ
+- repo (หรืออย่างน้อย releases) ต้องเป็น public แอปถึงจะดาวน์โหลดได้
+
+## ออก release
+
+### ตั้งค่าครั้งแรก: GitHub secrets
+
+ไปที่ Settings → Secrets and variables → Actions → New repository secret แล้วเพิ่ม 3 ตัวนี้ (ใช้ไฟล์ใน `~/.kanso-keys` ชุดเดียวกับ `scripts/release.ps1`):
+
+| Secret | ค่า |
+|---|---|
+| `KANSO_UPDATE_SECRET` | เนื้อหาไฟล์ `update.secret` (ใช้เซ็น `latest.json`) |
+| `KANSO_KEYSTORE_BASE64` | `kanso-release.jks` แปลงเป็น base64 |
+| `KANSO_KEYSTORE_PASSWORD` | รหัสผ่าน keystore (ค่า `NSH_KEYSTORE_PASSWORD` ใน `secrets.env`) |
+
+ใช้ `gh` ตั้งจากเครื่องได้เลย (PowerShell) โดยไม่ต้องคัดลอกค่าเอง:
+
+```powershell
+$k = "$env:USERPROFILE\.kanso-keys"
+Get-Content "$k\update.secret" -Raw | gh secret set KANSO_UPDATE_SECRET
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$k\kanso-release.jks")) | gh secret set KANSO_KEYSTORE_BASE64
+((Get-Content "$k\secrets.env") -match '^NSH_KEYSTORE_PASSWORD=' -replace '^NSH_KEYSTORE_PASSWORD=', '') | gh secret set KANSO_KEYSTORE_PASSWORD
+```
+
+**ห้าม commit ไฟล์ใน `~/.kanso-keys`** และให้สำรองโฟลเดอร์นี้ไว้ที่ปลอดภัย ถ้า `update.secret` หรือ keystore หาย แอปที่ติดตั้งไปแล้วจะอัปเดตต่อไม่ได้
+
+ถ้ายังไม่มี key (เช่นตั้ง repo ใหม่):
+
+```powershell
+nsh keygen "$env:USERPROFILE\.kanso-keys\update"     # ได้ update.secret + update.pub
+# เอาเนื้อหา update.pub ไปใส่ "updater.publicKey" ใน nsh.json
+keytool -genkeypair -keystore "$env:USERPROFILE\.kanso-keys\kanso-release.jks" -alias kanso -keyalg RSA -keysize 4096 -validity 10000
+# แล้วเขียน NSH_KEYSTORE_PASSWORD=<รหัส> ลงใน secrets.env
+```
+
+(การเปลี่ยน `publicKey` ทำให้แอปเวอร์ชันเก่าไม่ยอมรับ release ใหม่ ต้องติดตั้งเวอร์ชันใหม่เองหนึ่งครั้ง)
+
+### ทุกครั้งที่ออกเวอร์ชันใหม่
+
+1. แก้ `nsh.json`: เพิ่ม `"version"` (semver เช่น `1.1.0`) และ `"build"` (+1) แล้ว commit เข้า `main`
+2. สร้าง tag ให้ตรงกับเวอร์ชัน แล้ว push (ข้อความของ annotated tag จะกลายเป็น release notes ถ้าไม่ใส่จะใช้รายการ commit ตั้งแต่ tag ก่อนหน้า):
+
+   ```sh
+   git tag -a v1.1.0 -m "สิ่งที่เปลี่ยนในเวอร์ชันนี้"
+   git push origin v1.1.0
+   ```
+
+3. workflow **Release** (`.github/workflows/release.yml`) จะรัน `scripts/release.ps1` บน Windows runner: type check + เทสต์, ทำ package Windows (zip สำหรับ updater + installer `-setup.exe`) และ Android (APK เซ็นด้วย release key), เขียน `latest.json` ที่เซ็นแล้ว แล้วสร้าง GitHub release `v1.1.0` พร้อมไฟล์ทั้งหมด
+4. แอปที่ติดตั้งไว้จะเห็นเวอร์ชันใหม่ตอนเปิดแอปครั้งถัดไป (หรือภายใน 6 ชั่วโมงถ้าเปิดค้างไว้)
+
+workflow จะ fail ถ้า tag ไม่ตรงกับ `version` ใน `nsh.json` หรือยังไม่ได้ตั้ง secrets
+
+ออก release จากเครื่องตัวเองก็ได้ (ใช้ key ใน `~/.kanso-keys`): `./scripts/release.ps1 -Publish`
