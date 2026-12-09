@@ -102,5 +102,7 @@ if ($Publish) {
   if ($visibility -ne "PUBLIC") { Write-Warning "$repo is ${visibility}: installed apps cannot download its releases." }
   $notesArgs = if ($Notes) { @("--notes-file", $Notes) } else { @("--notes", "Kanso $version") }
   if ($Prerelease) { $notesArgs += "--prerelease" }
-  Invoke-Step "GitHub release" { gh release create $tag @assets --repo $repo --title $Title @notesArgs }
+  # A missing tag is created on the commit that was built, not on main's tip.
+  $commit = git rev-parse HEAD
+  Invoke-Step "GitHub release" { gh release create $tag @assets --repo $repo --target $commit --title $Title @notesArgs }
 }
