@@ -735,8 +735,8 @@ export class SubsonicClient {
   }
 
   /**
-   * Cover URL for `<Image>`. For now the plain server URL; an on-disk cover
-   * cache (StepUnder's `cover://`) comes back in ROADMAP Phase 5.
+   * Cover URL for `<Image>`: the plain server URL. The on-disk cache is
+   * `state/cover-cache`.
    */
   coverSrc(coverArtId: string, size = 300, version?: number): string {
     return this.coverUrl(coverArtId, size, version);

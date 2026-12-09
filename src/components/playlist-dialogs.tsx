@@ -56,7 +56,7 @@ function Actions(props: { confirm: string; busy: boolean; destructive?: boolean;
   );
 }
 
-/** Create or edit a playlist. The cover picker waits for `image.ts` (ROADMAP Phase 4). */
+/** Create or edit a playlist. */
 function FormDialog() {
   const playlists = usePlaylists();
   const current = () => {

@@ -10,9 +10,8 @@ import { readSetting, writeSetting } from "../lib/storage";
  * `setColorScheme`). Accent, font, cover shape and glass values are kept for
  * the UI to read once Phase 4 styles it.
  *
- * Dropped from StepUnder (no nsh equivalent, see ROADMAP Phase 5): the mpv
- * engine and its audio device, the browser audio device, Discord presence and
- * the Windows window materials (Mica/Acrylic, window opacity).
+ * Dropped from StepUnder (no nsh equivalent): the mpv engine and its audio
+ * device, the browser audio device and the Windows window materials (Mica/Acrylic, window opacity).
  */
 
 export type Theme = "dark" | "light" | "system";

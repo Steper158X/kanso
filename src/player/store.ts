@@ -16,9 +16,6 @@ import { planStream } from "./stream-policy";
  * Android's ExoPlayer) from a Solid provider full of effects; Kanso has one,
  * nsh's `AudioPlayer` (see `engine.ts`), and a plain store whose actions do
  * what those effects did (save, keep the radio going) after each change.
- *
- * Not ported yet (ROADMAP Phase 3/5): OS media controls (nsh 0.8 has no media
- * session API), playing downloaded files (`localPathFor`), the visualizer.
  */
 
 export type RepeatMode = "off" | "all" | "one";
@@ -71,7 +68,7 @@ interface PlaybackSource {
 export interface PlayerOptions {
   servers?: ServersStore;
   engine?: EngineFactory;
-  /** A downloaded copy of a song (ROADMAP Phase 5); none until downloads exist. */
+  /** A downloaded copy of a song, if there is one. */
   localPathFor?: (serverId: string, songId: string) => string | null;
 }
 
