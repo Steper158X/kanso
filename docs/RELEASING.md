@@ -1,16 +1,8 @@
-# Kanso
+# การออก release และ auto-update
 
-แอปฟังเพลงจาก Navidrome/Subsonic เขียนด้วย [nsh](https://nsh.dev/docs) (TSX) รันบน Windows และ Android
+เอกสารนี้สำหรับ maintainer: วิธีตั้ง secrets, ออกเวอร์ชันใหม่ และเวอร์ชันใหม่ไปถึงผู้ใช้อย่างไร
 
-## พัฒนา
-
-```sh
-nsh run        # เปิดแอปแบบ hot reload
-nsh check      # type check (รวม cargo check ของ ext/kanso-native)
-nsh test       # รันเทสต์
-```
-
-## การอัปเดตอัตโนมัติ (auto-update)
+## auto-update ทำงานอย่างไร
 
 แอปใช้ updater ที่มากับ nsh (`nsh/updater`) โดยอ่าน GitHub Releases ของ repo นี้ (`nsh.json` → `"updater": { "github": "Steper158X/kanso" }`)
 
@@ -21,9 +13,7 @@ nsh test       # รันเทสต์
 - `latest.json` เซ็นด้วย `update.secret` แอปจะตรวจกับ `updater.publicKey` ใน `nsh.json` manifest ที่ลายเซ็นไม่ตรงจะถูกปฏิเสธ
 - repo (หรืออย่างน้อย releases) ต้องเป็น public แอปถึงจะดาวน์โหลดได้
 
-## ออก release
-
-### ตั้งค่าครั้งแรก: GitHub secrets
+## ตั้งค่าครั้งแรก: GitHub secrets
 
 ไปที่ Settings → Secrets and variables → Actions → New repository secret แล้วเพิ่ม 3 ตัวนี้ (ใช้ไฟล์ใน `~/.kanso-keys` ชุดเดียวกับ `scripts/release.ps1`):
 
@@ -55,7 +45,7 @@ keytool -genkeypair -keystore "$env:USERPROFILE\.kanso-keys\kanso-release.jks" -
 
 (การเปลี่ยน `publicKey` ทำให้แอปเวอร์ชันเก่าไม่ยอมรับ release ใหม่ ต้องติดตั้งเวอร์ชันใหม่เองหนึ่งครั้ง)
 
-### ทุกครั้งที่ออกเวอร์ชันใหม่
+## ทุกครั้งที่ออกเวอร์ชันใหม่
 
 1. แก้ `nsh.json`: เพิ่ม `"version"` (semver เช่น `1.1.0`) และ `"build"` (+1) แล้ว commit เข้า `main`
 2. สร้าง tag ให้ตรงกับเวอร์ชัน แล้ว push (ข้อความของ annotated tag จะกลายเป็น release notes ถ้าไม่ใส่จะใช้รายการ commit ตั้งแต่ tag ก่อนหน้า):

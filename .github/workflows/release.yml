@@ -2,7 +2,7 @@
 # it as a GitHub release: what installed apps' updater reads (latest.json).
 #
 # Repository secrets (Settings → Secrets and variables → Actions), from the
-# keys folder scripts/release.ps1 uses (~/.kanso-keys):
+# keys folder scripts/release.ps1 uses (~/.kanso-keys); see docs/RELEASING.md:
 #   KANSO_UPDATE_SECRET       the contents of update.secret (signs latest.json)
 #   KANSO_KEYSTORE_BASE64     kanso-release.jks as base64 (the Android release key)
 #   KANSO_KEYSTORE_PASSWORD   the keystore's password
@@ -49,7 +49,7 @@ jobs:
           if (-not $env:UPDATE_SECRET) { $missing += "KANSO_UPDATE_SECRET" }
           if (-not $env:KEYSTORE) { $missing += "KANSO_KEYSTORE_BASE64" }
           if (-not $env:KEYSTORE_PASSWORD) { $missing += "KANSO_KEYSTORE_PASSWORD" }
-          if ($missing) { throw "Missing repository secrets: $($missing -join ', ') (see the README's Releases section)." }
+          if ($missing) { throw "Missing repository secrets: $($missing -join ', ') (see docs/RELEASING.md)." }
 
       - uses: dtolnay/rust-toolchain@stable
         with:
