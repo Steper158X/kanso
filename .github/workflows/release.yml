@@ -1,0 +1,109 @@
+# Builds a signed release when a version tag (v1.2.3) is pushed and publishes
+# it as a GitHub release: what installed apps' updater reads (latest.json).
+#
+# Repository secrets (Settings → Secrets and variables → Actions), from the
+# keys folder scripts/release.ps1 uses (~/.kanso-keys); see docs/RELEASING.md:
+#   KANSO_UPDATE_SECRET       the contents of update.secret (signs latest.json)
+#   KANSO_KEYSTORE_BASE64     kanso-release.jks as base64 (the Android release key)
+#   KANSO_KEYSTORE_PASSWORD   the keystore's password
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NSH_VERSION: v0.8.1
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches nsh.json
+        run: |
+          $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} does not match nsh.json version $version: raise ""version"" and ""build"" in nsh.json, commit, then tag v$version."
+          }
+
+      - name: Check the signing secrets
+        env:
+          UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
+          KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
+        run: |
+          $missing = @()
+          if (-not $env:UPDATE_SECRET) { $missing += "KANSO_UPDATE_SECRET" }
+          if (-not $env:KEYSTORE) { $missing += "KANSO_KEYSTORE_BASE64" }
+          if (-not $env:KEYSTORE_PASSWORD) { $missing += "KANSO_KEYSTORE_PASSWORD" }
+          if ($missing) { throw "Missing repository secrets: $($missing -join ', ') (see docs/RELEASING.md)." }
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/kanso-native
+
+      - name: Install nsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          Add-Content $env:GITHUB_PATH (Join-Path $env:LOCALAPPDATA "nsh\bin")
+
+      - name: Install Inno Setup (the Windows installer)
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Write the signing keys
+        env:
+          UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
+          KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
+        run: |
+          $keys = Join-Path $env:RUNNER_TEMP "kanso-keys"
+          New-Item -ItemType Directory -Force $keys | Out-Null
+          [IO.File]::WriteAllText((Join-Path $keys "update.secret"), $env:UPDATE_SECRET.Trim())
+          [IO.File]::WriteAllBytes((Join-Path $keys "kanso-release.jks"), [Convert]::FromBase64String(($env:KEYSTORE -replace '\s', '')))
+          [IO.File]::WriteAllText((Join-Path $keys "secrets.env"), "NSH_KEYSTORE_PASSWORD=$($env:KEYSTORE_PASSWORD.Trim())")
+
+      - name: Release notes
+        run: |
+          # The annotated tag's message, else the commits since the previous tag.
+          git fetch --force --tags origin
+          $tag = "${{ github.ref_name }}"
+          $message = if ((git cat-file -t $tag) -eq "tag") { git tag -l --format='%(contents)' $tag }
+          if (-not "$message".Trim()) {
+            $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
+            $range = if ($previous) { "$previous..$tag" } else { $tag }
+            $message = git log --no-merges --format='- %s' $range
+          }
+          Set-Content -Encoding utf8 (Join-Path $env:RUNNER_TEMP "notes.md") $message
+          $global:LASTEXITCODE = 0
+
+      - name: Build, sign and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release.ps1 -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys") -Notes (Join-Path $env:RUNNER_TEMP "notes.md") -Publish
+
+      - name: Remove the signing keys
+        if: always()
+        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP "kanso-keys") -ErrorAction SilentlyContinue
