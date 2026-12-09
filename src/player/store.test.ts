@@ -9,9 +9,12 @@ import { createPlayer } from "./store";
 const endpoints: string[] = [];
 const radioSongs = (start: number, count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: `r${start + i}`, title: `R${start + i}` }));
+/** While set, pings wait for it: a server that has not answered yet. */
+let pingGate: Promise<void> | null = null;
 globalThis.fetch = (async (input: any) => {
   const url = new URL(String(input));
   const endpoint = url.pathname.split("/").pop()!;
+  if (endpoint === "ping" && pingGate) await pingGate;
   endpoints.push(`${endpoint}:${url.searchParams.get("submission") ?? ""}`);
   const body: Record<string, object> = {
     getSimilarSongs: { similarSongs: { song: radioSongs(1, 12) } },
@@ -179,6 +182,46 @@ test("saves the queue and restores it on the next launch without playing", async
   FakeEngine.last().emit("load", 200);
   expect(FakeEngine.last().seeks).toEqual([42]);
   next.dispose();
+});
+
+test("play right after launch waits for the saved server instead of failing", async () => {
+  FakeEngine.all = [];
+  const first = createServersStore();
+  await first.init();
+  await first.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: true });
+  const player = createPlayer({ servers: first, engine: (src, volume) => new FakeEngine(src, volume) });
+  await player.init();
+  player.playNow(songs(3), 1);
+  player.dispose();
+
+  let answer!: () => void;
+  pingGate = new Promise((resolve) => (answer = resolve));
+  try {
+    const servers = createServersStore();
+    await servers.init();
+    expect(servers.client()).toBe(null);
+    expect(servers.connectingId()).not.toBe(null);
+
+    const next = createPlayer({ servers, engine: (src, volume) => new FakeEngine(src, volume) });
+    await next.init();
+    expect(next.current()?.id).toBe("s1");
+    const count = FakeEngine.all.length;
+    next.play();
+    expect(next.state().error).toBe(null);
+    expect(next.state().loading).toBe(true);
+    expect(FakeEngine.all.length).toBe(count);
+
+    answer();
+    for (let i = 0; i < 5; i++) await tick();
+    expect(servers.client()).not.toBe(null);
+    expect(next.state().error).toBe(null);
+    expect(FakeEngine.all.length).toBe(count + 1);
+    expect(FakeEngine.last().src).toContain("id=s1");
+    next.dispose();
+  } finally {
+    pingGate = null;
+    answer();
+  }
 });
 
 test("sleep timer pauses at the deadline", async () => {

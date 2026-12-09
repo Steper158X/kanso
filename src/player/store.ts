@@ -130,6 +130,8 @@ export function createPlayer(options: PlayerOptions = {}) {
   let positionTimer: ReturnType<typeof setInterval> | undefined;
   let radioToken = 0;
   let radioFetching = false;
+  /** Bumped per playback request, so a play still waiting for the server can be called off. */
+  let connectionWait = 0;
   let lastServerId: string | null = servers.activeId();
 
   const current = (): Song | null => currentSignal();
@@ -315,8 +317,16 @@ export function createPlayer(options: PlayerOptions = {}) {
   function loadAndPlay(index: number, options: { autoplay?: boolean; position?: number } = {}) {
     const track = state().queue[index];
     if (!track) return;
+    const wait = ++connectionWait;
     if (!servers.client() && !localFile(track)) {
-      patch({ playing: false, loading: false, error: t("player.streamError") });
+      // Right after launch the saved server is still being reached; play once
+      // it is (or fail then) rather than calling the stream broken.
+      patch({ index, error: null, loading: true, playing: options.autoplay !== false });
+      void servers.whenConnected().then((client) => {
+        if (wait !== connectionWait || state().queue[index] !== track) return;
+        if (client) loadAndPlay(index, options);
+        else patch({ playing: false, loading: false, error: t("player.streamError") });
+      });
       return;
     }
     scrobbledCurrent = false;
@@ -330,7 +340,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     const list = songs.filter(Boolean);
     if (!list.length) return;
     const safeIndex = Math.min(Math.max(index, 0), list.length - 1);
-    if (!servers.client() && !localFile(list[safeIndex])) return;
+    if (!servers.client() && !servers.connectingId() && !localFile(list[safeIndex])) return;
     restored = true;
     stopRadio();
     patch({
@@ -383,6 +393,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function pause() {
+    connectionWait += 1;
     if (source) source.autoplay = false;
     engine?.pause();
     patch({ playing: false, loading: false });

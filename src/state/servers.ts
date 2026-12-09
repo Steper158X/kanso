@@ -34,6 +34,12 @@ export interface ServersStore {
    * `network()` once the UI exists.
    */
   reconnect: () => void;
+  /**
+   * The client once the active server is reachable: waits for a connection in
+   * progress (the one `init` starts, say) and retries a failed one first.
+   * `null` when there is no server to connect to or it cannot be reached.
+   */
+  whenConnected: () => Promise<SubsonicClient | null>;
 }
 
 function createId(): string {
@@ -83,6 +89,17 @@ export function createServersStore(): ServersStore {
   const startupError = signal<string | null>(null);
 
   const activeServer = () => servers().find((server) => server.id === activeId()) ?? null;
+  /** The connection attempt in progress, if any. */
+  let attempt: Promise<unknown> | null = null;
+
+  function track<T>(promise: Promise<T>): Promise<T> {
+    attempt = promise;
+    const settle = () => {
+      if (attempt === promise) attempt = null;
+    };
+    promise.then(settle, settle);
+    return promise;
+  }
 
   async function persistServers(next: ServerConfig[]) {
     servers.set(next);
@@ -169,7 +186,11 @@ export function createServersStore(): ServersStore {
     }
   }
 
-  async function connect(id: string): Promise<ConnectResult> {
+  function connect(id: string): Promise<ConnectResult> {
+    return track(connectNow(id));
+  }
+
+  async function connectNow(id: string): Promise<ConnectResult> {
     const server = servers().find((item) => item.id === id);
     if (!server) return "need-password";
     const password = passwords()[id];
@@ -193,7 +214,11 @@ export function createServersStore(): ServersStore {
     }
   }
 
-  async function connectWithPassword(id: string, password: string, remember: boolean) {
+  function connectWithPassword(id: string, password: string, remember: boolean): Promise<void> {
+    return track(connectWithPasswordNow(id, password, remember));
+  }
+
+  async function connectWithPasswordNow(id: string, password: string, remember: boolean) {
     const server = servers().find((item) => item.id === id);
     if (!server) throw new Error("unknown-server");
 
@@ -231,6 +256,16 @@ export function createServersStore(): ServersStore {
     if (id && passwords()[id] && !client() && !connectingId()) {
       void connect(id).catch(() => undefined);
     }
+  }
+
+  async function whenConnected(): Promise<SubsonicClient | null> {
+    if (!client()) reconnect();
+    while (attempt) {
+      const pending = attempt;
+      await pending.catch(() => undefined);
+      if (attempt === pending) break;
+    }
+    return client();
   }
 
   async function init() {
@@ -277,6 +312,7 @@ export function createServersStore(): ServersStore {
     connectWithPassword,
     disconnect,
     reconnect,
+    whenConnected,
   };
 }
 
