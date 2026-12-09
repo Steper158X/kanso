@@ -37,7 +37,7 @@ Kanso คือแอปฟังเพลงจาก Navidrome/Subsonic ที
    | `solid-motionone`, `auto-animate` | ❓ ดู docs เรื่อง animation หรือตัดออกไปก่อน |
 
 3. **อ่าน prop เป็น `props.x`** ห้าม destructure เพราะค่าจะไม่อัปเดตตาม
-4. **network capability** ตอนนี้ `nsh.json` ยังไม่ได้ใส่ `capabilities` แอปจึงเรียกได้ทุก host ซึ่งเหมาะกับแอปนี้เพราะ URL ของ server ผู้ใช้กรอกเอง อย่าใส่ `capabilities.network.hosts` แบบล็อกตายตัว
+4. **capabilities** เมื่อ `nsh.json` ประกาศ `capabilities` แล้ว ทุกหมวดที่ไม่ได้ระบุจะถูกปฏิเสธ (หน้าต่าง, เสียง, ไฟล์ ฯลฯ) ถ้าใช้ API ใหม่ของ nsh ต้องเพิ่มหมวดนั้นด้วย ส่วน `fs` ถูกปฏิเสธแม้ไม่ได้ประกาศอะไร จึงต้องให้ `fs.read`/`fs.write` ที่ `${dataDir}` ไว้สำหรับแคชปกและไฟล์ดาวน์โหลด และ `network.hosts` ต้องเป็น `["*"]` เพราะ URL ของ server ผู้ใช้กรอกเอง อย่าล็อก host ตายตัว
 
 ---
 

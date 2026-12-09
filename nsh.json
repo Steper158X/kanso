@@ -20,6 +20,19 @@
       "path": "ext/kanso-native"
     }
   },
+  "capabilities": {
+    "application": true,
+    "windows": true,
+    "network": { "hosts": ["*"] },
+    "audio": true,
+    "clipboard": true,
+    "openUrl": true,
+    "picker": true,
+    "fs": {
+      "read": ["${dataDir}"],
+      "write": ["${dataDir}"]
+    }
+  },
   "updater": {
     "github": "Steper158X/kanso",
     "publicKey": "+61j0hPktXh9qEYt5u4ZYBP0jZVJJwP+VSJFA/VYB84="

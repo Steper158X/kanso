@@ -119,8 +119,9 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
       index.update((all) => ({ ...all, [key]: { path, bytes: bytes.length, fetchedAt: at, usedAt: at } }));
       await trim();
       save();
-    } catch {
+    } catch (error) {
       // The server's URL keeps working; caching is best effort.
+      console.warn("Failed to cache a cover", error);
     } finally {
       pending.delete(key);
       revision.update((n) => n + 1);
