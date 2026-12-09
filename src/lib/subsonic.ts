@@ -130,17 +130,20 @@ function attachReadings(lines: LyricLine[], readings: LyricLine[]): void {
 function parseStructuredLyrics(raw: any): Lyrics | null {
   const entries = toArray<any>(raw?.structuredLyrics)
     .filter(Boolean)
-    .map((entry) => ({
-      lang: String(entry.lang ?? ""),
-      synced: Boolean(entry.synced),
-      lines: toArray<any>(entry.line)
-        .map((line) => ({
-          start:
-            typeof line?.start === "number" ? line.start / 1000 : undefined,
-          value: String(line?.value ?? "").trim(),
-        }))
-        .filter((line) => line.value.length > 0),
-    }))
+    .map((entry) => {
+      // Positive `offset` (ms) means the lines show sooner.
+      const offset = typeof entry.offset === "number" ? entry.offset : 0;
+      return {
+        lang: String(entry.lang ?? ""),
+        synced: Boolean(entry.synced),
+        lines: toArray<any>(entry.line)
+          .map((line) => ({
+            start: typeof line?.start === "number" ? Math.max(0, line.start - offset) / 1000 : undefined,
+            value: String(line?.value ?? "").trim(),
+          }))
+          .filter((line) => line.value.length > 0),
+      };
+    })
     .filter((entry) => entry.lines.length > 0);
 
   const main = entries[0];

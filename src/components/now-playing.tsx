@@ -70,6 +70,11 @@ function FitSquare(props: {
 const BLUR_ROOM = LYRICS_BLUR_MAX.strong * 2 + 4;
 /** How far from the top and bottom of the lyrics lines start fading out, in px. */
 const EDGE_FADE = 72;
+/**
+ * How early a synced line becomes the sung one, in seconds. The position arrives about 4 times a
+ * second, and the glide to the next line takes a moment, so without a lead the lyrics trail the voice.
+ */
+const LYRICS_LEAD = 0.35;
 
 /** The current song's lyrics, following playback. */
 export function LyricsView(props: { large?: boolean; compact?: boolean }) {
@@ -98,8 +103,10 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   // line changes, not on every progress tick.
   const active = computed(() => {
     const current = lyrics();
-    return current?.synced ? activeLine(current.lines, player.position()) : -1;
+    return current?.synced ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
   });
+  /** Synced lyrics before their first line: every line waits, dimmed. */
+  const waiting = () => Boolean(lyrics()?.synced) && active() < 0;
   /** The pointer is over the lyrics: every line is sharp. */
   const hovered = signal(false);
   /** Blur of a line, in px: none on the sung line, while hovered, or for unsynced lyrics. */
@@ -136,11 +143,11 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
       padding: BLUR_ROOM,
       margin: -BLUR_ROOM,
       filter: `blur(${blurOf(index)}px)`,
-      opacity: (current < 0 || sung || hovered() ? 1 : near ? 0.6 : 0.4) * edgeFade(index),
+      opacity: (hovered() || sung || (current < 0 && !waiting()) ? 1 : near ? 0.6 : 0.4) * edgeFade(index),
       transform: [{ scale: sung && props.large ? 1.04 : 1 }],
       transformOrigin: "left center",
       transitionProperty: "filter, opacity, transform",
-      transitionDuration: 600,
+      transitionDuration: 450,
       transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
     };
   };
@@ -207,7 +214,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
         >
           <Text
             class={`${props.large ? "text-3xl" : props.compact ? "text-base" : "text-xl"} font-semibold ${
-              active() < 0 || index() === active() ? "text-foreground" : "text-foreground/90"
+              index() === active() || (active() < 0 && !waiting()) ? "text-foreground" : "text-foreground/90"
             }`}
           >
             {line().value}
@@ -246,7 +253,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
                 style={{
                   transform: [{ translateY: -shift() }],
                   transitionProperty: animate() ? "transform" : "none",
-                  transitionDuration: 700,
+                  transitionDuration: 500,
                   transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
               >

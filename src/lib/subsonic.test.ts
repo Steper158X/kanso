@@ -98,3 +98,18 @@ test("maps API and HTTP errors", async () => {
   }
   expect((error as SubsonicError).code).toBe(500);
 });
+
+test("synced lyrics apply the server's offset", async () => {
+  stubFetch({
+    "subsonic-response": {
+      status: "ok",
+      lyricsList: {
+        structuredLyrics: [
+          { lang: "en", synced: true, offset: 500, line: [{ start: 200, value: "a" }, { start: 4000, value: "b" }] },
+        ],
+      },
+    },
+  });
+  const lyrics = await client().getLyricsBySongId("s1");
+  expect(lyrics?.lines.map((line) => line.start)).toEqual([0, 3.5]);
+});
