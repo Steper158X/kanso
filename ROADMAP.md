@@ -233,7 +233,7 @@ Route ของเดิม (`App.tsx` บรรทัด 112–156):
 ## Phase 6: แพ็กเกจและเผยแพร่
 
 - [x] เปลี่ยน `id` ใน `nsh.json` เป็น `io.github.steper158x.kanso` แล้ว (2026-12-09) ห้ามเปลี่ยนอีกหลังเผยแพร่
-- [x] ใส่ `icon`: `assets/icon.png` (1024×1024 render จาก `assets/logo.svg` ด้วย Chrome headless) ตั้งไว้ใน `nsh.json` `"icon"`
+- [x] ใส่ `icon`: โลโก้ K จุดแดง (`assets/logo.svg`, `assets/logo-light.svg` สำหรับพื้นมืด) และไอคอนแอป `assets/icon.png` (แผ่นสีอ่อนมุมมน 1024×1024) กับ adaptive icon ของ Android (`assets/android/`) สร้างทั้งหมดด้วย `node scripts/gen-app-icons.mjs` ตั้งไว้ใน `nsh.json` `"icon"`; ในแอปวาดโลโก้เป็นเวกเตอร์ด้วย `components/kanso-mark.tsx` ตามสีธีม
 - [x] `nsh package --target windows` ได้ `.nsh/out/Kanso` + `Kanso.zip` (เปิด `Kanso.exe` ได้) ถ้าต้องการตัวติดตั้งให้ลง Inno Setup 6 แล้ว package ใหม่ (nsh เขียน `Kanso.iss` ไว้ให้แล้ว)
 - [x] `nsh package --target android` ได้ `.nsh/out/Kanso.apk` (arm64-v8a, armeabi-v7a, minSdk 26, targetSdk 35) แต่ยังเซ็นด้วย debug key ต้องมี SDK platform android-35 (`sdkmanager "platforms;android-35"`)
   - ติดตั้งบน emulator (API 37) แล้วเปิดถึงหน้า setup ได้ ไม่ crash ใน APK มี `MediaService`, permission foreground service และ class ของ `KansoMedia` ครบ

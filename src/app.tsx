@@ -1,10 +1,10 @@
 import { effect, horizontalSizeClass, Image, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
 import { NavPage, NavStack } from "nsh/base";
-import appIcon from "../assets/icon.png?url";
 import { Button } from "./components/button";
 import { pageInsetClass, type OwnTitle } from "./components/common";
 import { currentWindow } from "nsh/desktop";
 import { Icon, type IconName } from "./components/icon";
+import { KansoMark } from "./components/kanso-mark";
 import { LyricsView, NowPlaying, NowPlayingPane, QueueView } from "./components/now-playing";
 import { PlaylistDialogs } from "./components/playlist-dialogs";
 import { SongDialogs } from "./components/song-dialogs";
@@ -244,7 +244,7 @@ function Sidebar() {
       <View class="flex-row items-center gap-2 px-3 pb-3">
         <If when={!sidebarCollapsed()}>
           <View class="flex-1 flex-row items-center gap-2.5">
-            <Image src={appIcon} class="size-7 rounded-lg" accessibilityLabel={t("app.name")} />
+            <KansoMark size={28} accessibilityLabel={t("app.name")} />
             <Text class="line-clamp-1 text-lg font-bold text-foreground">{t("app.name")}</Text>
           </View>
         </If>
@@ -442,7 +442,7 @@ function WindowHeader() {
       style={[{ height: integratedTitleBar?.height, paddingRight: win.titleBar().right + 12 }, glassBarStyle({ lighter: true })]}
       desktop={{ windowDrag: true }}
     >
-      <Image src={appIcon} class="mr-2.5 size-[18px] rounded-[5px]" accessibilityLabel={t("app.name")} />
+      <KansoMark size={18} class="mr-2.5" accessibilityLabel={t("app.name")} />
       <Text class="min-w-0 flex-1 line-clamp-1 text-sm font-medium text-foreground">{heading()}</Text>
     </View>
   );
