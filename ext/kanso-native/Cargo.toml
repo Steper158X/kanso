@@ -1,0 +1,45 @@
+[package]
+name = "kanso-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.8.1"
+keyring-core = "1.1"
+log = "0.4"
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+fs4 = "0.13"
+
+[target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
+discord-rich-presence = "1.1"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1.1"
+souvlaki = { version = "0.9", default-features = false }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "1.0", features = ["rt-async-io-crypto-rust"] }
+souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain", "protected"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2.0"
+nsh-platform-android = "0.8.1"
+ndk-context = "0.1"
+
+# Media controls on Android (`src/media/android.rs`): the session's Java side,
+# and the foreground service that keeps the music playing in the background.
+[package.metadata.nsh.android]
+libraries = ["android/libs/kanso-media.jar"]
+permissions = ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "WAKE_LOCK"]
+application = [
+    '<service android:name="io.github.steper158x.kanso.MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>',
+]

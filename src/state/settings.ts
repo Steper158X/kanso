@@ -1,0 +1,194 @@
+import { horizontalSizeClass, setColorScheme, setTheme, signal, type Accessor } from "nsh";
+import { loadFont } from "../lib/fonts";
+import { buildTheme } from "../lib/theme";
+import { readSetting, writeSetting } from "../lib/storage";
+
+/**
+ * Persisted user settings. StepUnder wrote ~40 signal/setter pairs and applied
+ * looks through the DOM (CSS variables, `<html data-*>`); here every setting
+ * comes from `setting()`, and only the theme is applied (nsh's
+ * `setColorScheme`). Accent, font, cover shape and glass values are kept for
+ * the UI to read once Phase 4 styles it.
+ *
+ * Dropped from StepUnder (no nsh equivalent, see ROADMAP Phase 5): the mpv
+ * engine and its audio device, the browser audio device, Discord presence and
+ * the Windows window materials (Mica/Acrylic, window opacity).
+ */
+
+export type Theme = "dark" | "light" | "system";
+export type StreamFormat = "raw" | "mp3" | "aac" | "opus" | "flac";
+
+/** Fonts StepUnder offered (`lib/fonts.ts` registers them). */
+export const FONTS = ["system", "sarabun", "inter", "prompt"] as const;
+export type Font = (typeof FONTS)[number];
+
+export type Accent = "purple" | "blue" | "teal" | "green" | "orange" | "red" | "pink";
+
+/** OKLCH hue for each accent (StepUnder's `--brand-h`). */
+export const ACCENT_HUES: Record<Accent, number> = {
+  purple: 293,
+  blue: 260,
+  teal: 190,
+  green: 150,
+  orange: 50,
+  red: 25,
+  pink: 350,
+};
+
+/** Player bar style: attached to the bottom edge, or a floating card. */
+export type PlayerLayout = "docked" | "floating";
+/** Corners of album and playlist artwork: rounded, or square. */
+export type CoverShape = "rounded" | "square";
+/** Size of track rows that show album artwork. */
+export type TrackSize = "small" | "medium" | "large";
+/** Surface style: solid panels, or translucent "liquid glass" panels. */
+export type UiStyle = "standard" | "glass";
+/** Blur of synced lyric lines around the one being sung. */
+export type LyricsBlur = "off" | "soft" | "strong";
+/** How the albums page loads more: numbered pages, or appending on scroll. */
+export type AlbumPaging = "pages" | "scroll";
+/** Folder layout for downloaded files, inside the download folder. */
+export type DownloadLayout = "artist-album" | "album" | "flat";
+
+/** Blur of the furthest lyric lines, in px. */
+export const LYRICS_BLUR_MAX: Record<LyricsBlur, number> = { off: 0, soft: 3, strong: 6 };
+
+export const DEFAULT_GLASS_BRIGHTNESS = 30;
+export const DEFAULT_GLASS_BRIGHTNESS_LIGHT = 70;
+export const DEFAULT_GLASS_BLUR = 45;
+export const MAX_GLASS_BLUR = 60;
+export const DEFAULT_DOWNLOAD_CONCURRENCY = 3;
+export const MAX_DOWNLOAD_CONCURRENCY = 5;
+export const COVER_CACHE_SIZES_MB = [128, 256, 512, 1024, 2048, 5120];
+export const DEFAULT_COVER_CACHE_MAX_MB = 512;
+export const COVER_CACHE_DAYS = [1, 7, 14, 30, 90, 0];
+export const DEFAULT_COVER_CACHE_MAX_DAYS = 14;
+
+// ------------------------------------------------------------ validators
+
+type Parse<T> = (saved: unknown, fallback: T) => T;
+
+const oneOf =
+  <T>(values: readonly T[]): Parse<T> =>
+  (saved, fallback) =>
+    values.includes(saved as T) ? (saved as T) : fallback;
+
+/** `true` only when saved as `true`. */
+const optIn: Parse<boolean> = (saved) => saved === true;
+/** `false` only when saved as `false`. */
+const optOut: Parse<boolean> = (saved) => saved !== false;
+
+const number: Parse<number> = (saved, fallback) =>
+  typeof saved === "number" && Number.isFinite(saved) ? saved : fallback;
+
+/** A saved min..max number, or the fallback when it is missing or garbled. */
+const clamped =
+  (min: number, max: number): Parse<number> =>
+  (saved, fallback) =>
+    typeof saved === "number" && Number.isFinite(saved)
+      ? Math.min(max, Math.max(min, saved))
+      : fallback;
+
+const text: Parse<string> = (saved, fallback) => (typeof saved === "string" ? saved : fallback);
+
+// --------------------------------------------------------------- registry
+
+interface Setting<T> {
+  /** The current value (reactive). */
+  (): T;
+  /** Sets it; `save: false` while a slider is still dragging. */
+  set(value: T, save?: boolean): void;
+}
+
+const loaders: Array<() => Promise<void>> = [];
+
+function setting<T>(key: string, fallback: T, parse: Parse<T>, onChange?: (value: T) => void) {
+  const value = signal(fallback);
+  const accessor = (() => value()) as Setting<T>;
+  accessor.set = (next: T, save = true) => {
+    const parsed = parse(next, fallback);
+    value.set(parsed);
+    onChange?.(parsed);
+    if (save) void writeSetting(key, parsed);
+  };
+  loaders.push(async () => {
+    const parsed = parse(await readSetting<unknown>(key, fallback), fallback);
+    value.set(parsed);
+    onChange?.(parsed);
+  });
+  return accessor;
+}
+
+// --------------------------------------------------------------- settings
+
+export const theme = setting<Theme>("theme", "dark", oneOf(["dark", "light", "system"] as const), (value) =>
+  setColorScheme(value),
+);
+export const scrobble = setting("scrobble", true, optOut);
+/** Show the song playing on the user's Discord profile (desktop only). */
+export const discordPresence = setting("discordPresence", false, optIn);
+export const maxBitRate = setting("maxBitRate", 0, number);
+export const streamFormat = setting<StreamFormat>("streamFormat", "raw", oneOf(["raw", "mp3", "aac", "opus", "flac"] as const));
+let fontSans: string | null = null;
+let fontRequest = 0;
+const applyLook = () => setTheme(buildTheme(ACCENT_HUES[accent()], fontSans, uiStyle()));
+export const font = setting<Font>("font", "system", oneOf(FONTS), (value) => {
+  const request = ++fontRequest;
+  void loadFont(value).then((family) => {
+    // A later pick wins over a slower earlier one.
+    if (request !== fontRequest) return;
+    fontSans = family;
+    applyLook();
+  });
+});
+export const accent = setting<Accent>("accent", "purple", oneOf(Object.keys(ACCENT_HUES) as Accent[]), () => applyLook());
+const savedPlayerLayout = setting<PlayerLayout>("playerLayout", "docked", oneOf(["docked", "floating"] as const));
+export const uiStyle = setting<UiStyle>("uiStyle", "standard", oneOf(["standard", "glass"] as const), () => applyLook());
+export const coverShape = setting<CoverShape>("coverShape", "rounded", oneOf(["rounded", "square"] as const));
+export const trackSize = setting<TrackSize>("trackSize", "small", oneOf(["small", "medium", "large"] as const));
+export const albumPaging = setting<AlbumPaging>("albumPaging", "pages", oneOf(["pages", "scroll"] as const));
+export const sidebarCollapsed = setting("sidebarCollapsed", false, optIn);
+/** Wider windows: hide the player bar while the queue is empty. */
+export const autoHidePlayer = setting("autoHidePlayer", true, optOut);
+export const glassBrightness = setting("glassBrightness", DEFAULT_GLASS_BRIGHTNESS, clamped(0, 100));
+export const glassBrightnessLight = setting("glassBrightnessLight", DEFAULT_GLASS_BRIGHTNESS_LIGHT, clamped(0, 100));
+export const glassBlur = setting("glassBlur", DEFAULT_GLASS_BLUR, clamped(0, MAX_GLASS_BLUR));
+export const autoUpdate = setting("autoUpdate", true, optOut);
+/** Show a small reading line (romaji, pinyin, …) under each lyric line. */
+export const phoneticLyrics = setting("phoneticLyrics", false, optIn);
+export const lyricsBlur = setting<LyricsBlur>("lyricsBlur", "soft", oneOf(["off", "soft", "strong"] as const));
+/** Blur more the further a line is from the sung one, instead of evenly. */
+export const lyricsBlurSmooth = setting("lyricsBlurSmooth", true, optOut);
+/** Keep a lyrics panel in the right column, sharing it with the queue. */
+export const sideLyrics = setting("sideLyrics", false, optIn);
+/** Accent bar on the left of the lyric line being sung. */
+export const lyricsLineMarker = setting("lyricsLineMarker", false, optIn);
+export const visualizer = setting("visualizer", false, optIn);
+/** Where downloads go; empty means the default folder. */
+export const downloadDir = setting("downloadDir", "", text);
+/** Play a downloaded copy instead of streaming when one exists. */
+export const preferLocal = setting("preferLocal", true, optOut);
+export const downloadFormat = setting<StreamFormat>("downloadFormat", "raw", oneOf(["raw", "mp3", "aac", "opus", "flac"] as const));
+export const downloadBitRate = setting("downloadBitRate", 0, number);
+export const downloadLayout = setting<DownloadLayout>("downloadLayout", "artist-album", oneOf(["artist-album", "album", "flat"] as const));
+export const downloadConcurrency = setting("downloadConcurrency", DEFAULT_DOWNLOAD_CONCURRENCY, clamped(1, MAX_DOWNLOAD_CONCURRENCY));
+/** Download a song as soon as it is added to favorites. */
+export const downloadOnStar = setting("downloadOnStar", false, optIn);
+export const coverCacheEnabled = setting("coverCacheEnabled", true, optOut);
+export const coverCacheMaxMb = setting("coverCacheMaxMb", DEFAULT_COVER_CACHE_MAX_MB, oneOf(COVER_CACHE_SIZES_MB));
+/** Refetch cached covers older than this many days; 0 never refetches. */
+export const coverCacheMaxDays = setting("coverCacheMaxDays", DEFAULT_COVER_CACHE_MAX_DAYS, oneOf(COVER_CACHE_DAYS));
+
+/** Phones (compact width) always use the floating bar; the saved choice applies to wider windows. */
+export const playerLayout: Accessor<PlayerLayout> = () =>
+  horizontalSizeClass() === "compact" ? "floating" : savedPlayerLayout();
+export const setPlayerLayout = (value: PlayerLayout) => savedPlayerLayout.set(value);
+
+export function toggleSidebar(): void {
+  sidebarCollapsed.set(!sidebarCollapsed());
+}
+
+/** Loads every saved setting and applies the theme; call once at startup. */
+export async function initSettings(): Promise<void> {
+  await Promise.all(loaders.map((load) => load()));
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Kanso",
+  "id": "io.github.steper158x.kanso",
+  "version": "1.0.0",
+  "build": 1,
+  "icon": "assets/icon.png",
+  "dependencies": {
+    "kanso-native": {
+      "path": "ext/kanso-native"
+    }
+  },
+  "updater": {
+    "github": "Steper158X/kanso",
+    "publicKey": "+61j0hPktXh9qEYt5u4ZYBP0jZVJJwP+VSJFA/VYB84="
+  }
+}

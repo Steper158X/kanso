@@ -1,0 +1,782 @@
+import { computed, createMotion, effect, horizontalSizeClass, Image, List, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { Dialog } from "nsh/base";
+import { Button } from "./button";
+import { RangeSlider } from "./controls";
+import { TrackMenu } from "./track-menu";
+import { LikeButton } from "./track-row";
+import { t } from "../i18n";
+import { formatTime } from "../lib/format";
+import type { Lyrics } from "../lib/types";
+import { activeLine, loadLyrics, withPhonetics } from "../player/lyrics";
+import { usePlayer } from "../player/store";
+import { useServers } from "../state/servers";
+import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, phoneticLyrics } from "../state/settings";
+import { Cover, coverSource } from "./cover";
+import { Animate, enterFrom } from "./motion";
+import { Icon, type IconName } from "./icon";
+import { SleepTimerControl } from "./sleep-timer";
+import { belowTitleBar, TitleBarGap } from "./title-bar";
+import { openArtist } from "../navigation";
+
+function IconButton(props: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  active?: boolean;
+  size?: number;
+  testID?: string;
+}) {
+  return (
+    <Button
+      testID={props.testID}
+      accessibilityLabel={props.label}
+      selected={props.active}
+      class="size-12 items-center justify-center rounded-full active:bg-muted"
+      onPress={props.onPress}
+    >
+      <Icon name={props.icon} size={props.size ?? 22} color={props.active ? "primary" : "foreground"} />
+    </Button>
+  );
+}
+
+/**
+ * The largest square that fits the space it is given (never past `max`), so the artwork shrinks with
+ * the window instead of being cut off at the top or bottom.
+ */
+function FitSquare(props: {
+  max: number;
+  /** Height kept for what is drawn with the square (a title under it). */
+  reserve?: number;
+  class?: string;
+  children: (side: number) => JSX.Element;
+}) {
+  const area = signal({ width: 0, height: 0 });
+  const side = () =>
+    Math.max(0, Math.floor(Math.min(area().width, area().height - (props.reserve ?? 0), props.max)));
+  return (
+    <View
+      class={`min-h-0 w-full flex-1 items-center justify-center ${props.class ?? ""}`}
+      onLayout={({ bounds }) => {
+        const next = { width: Math.round(bounds.size.width), height: Math.round(bounds.size.height) };
+        if (next.width !== area().width || next.height !== area().height) area.set(next);
+      }}
+    >
+      <If when={side() > 0}>{props.children(side())}</If>
+    </View>
+  );
+}
+
+/** Room around each lyric line for its blur to fade out in: a bit over twice the strongest blur. */
+const BLUR_ROOM = LYRICS_BLUR_MAX.strong * 2 + 4;
+/** How far from the top and bottom of the lyrics lines start fading out, in px. */
+const EDGE_FADE = 72;
+
+/** The current song's lyrics, following playback. */
+export function LyricsView(props: { large?: boolean; compact?: boolean }) {
+  const player = usePlayer();
+  const servers = useServers();
+  const lyrics = signal<Lyrics | null | undefined>(undefined);
+
+  effect(() => {
+    const song = player.current();
+    const client = servers.client();
+    const phonetic = phoneticLyrics();
+    lyrics.set(undefined);
+    if (!song || !client) return;
+    let stale = false;
+    void loadLyrics(client, song)
+      .then((found) => (found && phonetic ? withPhonetics(found) : found))
+      .then((found) => {
+        if (!stale) lyrics.set(found);
+      });
+    return () => {
+      stale = true;
+    };
+  });
+
+  // A computed, so the per-line styles below only run again when the sung
+  // line changes, not on every progress tick.
+  const active = computed(() => {
+    const current = lyrics();
+    return current?.synced ? activeLine(current.lines, player.position()) : -1;
+  });
+  /** The pointer is over the lyrics: every line is sharp. */
+  const hovered = signal(false);
+  /** Blur of a line, in px: none on the sung line, while hovered, or for unsynced lyrics. */
+  const blurOf = (index: number) => {
+    const max = LYRICS_BLUR_MAX[lyricsBlur()];
+    const current = active();
+    if (!max || current < 0 || index === current || hovered()) return 0;
+    if (!lyricsBlurSmooth()) return max;
+    return Math.min(max, (Math.abs(index - current) * max) / 3);
+  };
+
+  /**
+   * Lines fade out toward the top and bottom of the lyrics, so one that slides past an edge is
+   * already gone instead of cut straight across, blur and all. (A mask would do this, but masks
+   * are not drawn on Windows.) Synced lyrics only: unsynced ones scroll normally.
+   */
+  const edgeFade = (index: number) => {
+    const frame = lineFrames()[index];
+    const height = viewport();
+    if (!lyrics()?.synced || !frame || !height) return 1;
+    const top = frame.y - shift();
+    const bottom = height - (frame.y + frame.height - shift());
+    return Math.min(1, Math.max(0, Math.min(top, bottom) / EDGE_FADE));
+  };
+
+  /** Each line eases between sung and not sung: blur, brightness and a slight lift in size. */
+  const lineStyle = (index: number): ViewStyle => {
+    const current = active();
+    const sung = index === current;
+    const near = current >= 0 && Math.abs(index - current) === 1;
+    return {
+      // A blur is cut at the view's edges, which shows as a box around the line: pad the view so
+      // the blur fades out inside it, and pull it back by as much so the layout does not move.
+      padding: BLUR_ROOM,
+      margin: -BLUR_ROOM,
+      filter: `blur(${blurOf(index)}px)`,
+      opacity: (current < 0 || sung || hovered() ? 1 : near ? 0.6 : 0.4) * edgeFade(index),
+      transform: [{ scale: sung && props.large ? 1.04 : 1 }],
+      transformOrigin: "left center",
+      transitionProperty: "filter, opacity, transform",
+      transitionDuration: 600,
+      transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+    };
+  };
+
+  // Keep the sung line in the vertical middle of the lyrics.
+  const viewport = signal(0);
+  /** Each line's top and height in the scrolled content. */
+  const lineFrames = signal<Record<number, { y: number; height: number }>>({});
+  // Every line reports its layout at once when lyrics open; gather the reports
+  // and apply them in one update instead of one copy and restyle per line.
+  let pendingFrames: Record<number, { y: number; height: number }> | null = null;
+  const measureLine = (index: number, y: number, height: number) => {
+    const known = (pendingFrames ?? lineFrames())[index];
+    if (known && known.y === y && known.height === height) return;
+    if (!pendingFrames) {
+      pendingFrames = { ...lineFrames() };
+      void Promise.resolve().then(() => {
+        const frames = pendingFrames;
+        pendingFrames = null;
+        if (frames) lineFrames.set(frames);
+      });
+    }
+    pendingFrames[index] = { y, height };
+  };
+  /** Wheel scrolling by the user while the pointer is over the lyrics, in px; the next line resets it. */
+  const manual = signal(0);
+  /** Off until the first line is placed, so opening the lyrics does not slide in from the top. */
+  const animate = signal(false);
+  effect(() => {
+    lyrics();
+    pendingFrames = null;
+    lineFrames.set({});
+    animate.set(false);
+  });
+  effect(() => {
+    active();
+    manual.set(0);
+  });
+  /** How far the lines move up so the sung line sits in the vertical middle. */
+  const shift = () => {
+    const frames = lineFrames();
+    const frame = frames[Math.max(0, active())];
+    if (!frame) return 0;
+    return frame.y + frame.height / 2 - viewport() / 2 + manual();
+  };
+  effect(() => {
+    if (animate() || !lineFrames()[Math.max(0, active())] || !viewport()) return;
+    setTimeout(() => animate.set(true), 50);
+  });
+
+  // Side padding of at least BLUR_ROOM: a blurred line reaches that far past its text, and the lyrics clip at their edges.
+  const lineClass = props.large ? "gap-5 px-6" : props.compact ? "gap-2 px-5" : "gap-3 px-6";
+  const lines = () => (
+    <Each of={lyrics()?.lines ?? []}>
+      {(line, index) => (
+        <View
+          class={line().start !== undefined ? "cursor-pointer" : undefined}
+          style={lineStyle(index())}
+          onLayout={({ bounds }) => measureLine(index(), bounds.origin.y, bounds.size.height)}
+          onPress={() => {
+            const start = line().start;
+            if (start !== undefined) player.seek(start);
+          }}
+        >
+          <Text
+            class={`${props.large ? "text-3xl" : props.compact ? "text-base" : "text-xl"} font-semibold ${
+              active() < 0 || index() === active() ? "text-foreground" : "text-foreground/90"
+            }`}
+          >
+            {line().value}
+          </Text>
+          <If when={line().phonetic}>
+            <Text class="text-sm text-muted-foreground">{line().phonetic}</Text>
+          </If>
+        </View>
+      )}
+    </Each>
+  );
+
+  return (
+    <View class="flex-1" onMouseEnter={() => hovered.set(true)} onMouseLeave={() => hovered.set(false)}>
+      <If when={lyrics() !== undefined} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsLoading")}</Text>}>
+        <If when={lyrics()?.lines.length} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsEmpty")}</Text>}>
+          <If
+            when={lyrics()?.synced}
+            else={
+              <Scroll class="flex-1" contentClass={`${lineClass} py-8`}>
+                {lines()}
+              </Scroll>
+            }
+          >
+            {/* Synced: the lines glide (a transitioned transform), not a scroll that jumps. */}
+            <View
+              class="flex-1 overflow-hidden"
+              onLayout={({ bounds }) => viewport.set(Math.round(bounds.size.height))}
+              onWheel={(event) => {
+                const step = event.deltaMode === "lines" ? event.delta.y * 40 : event.delta.y;
+                manual.set(manual() + step);
+              }}
+            >
+              <View
+                class={lineClass}
+                style={{
+                  transform: [{ translateY: -shift() }],
+                  transitionProperty: animate() ? "transform" : "none",
+                  transitionDuration: 700,
+                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                {lines()}
+              </View>
+            </View>
+          </If>
+        </If>
+      </If>
+    </View>
+  );
+}
+
+/** One placeholder row that glows in and out, a little after the one above it. */
+function GlowRow(props: { delay: number; large?: boolean }) {
+  const motion = createMotion({ enter: "glow", delay: props.delay });
+  return (
+    <View class="flex-row items-center gap-3 px-2 py-2" style={motion.style}>
+      <View class={`rounded-(--radius) bg-foreground/10 ${props.large ? "size-12" : "size-10"}`} />
+      <View class="flex-1 gap-1.5">
+        <View class="h-2.5 w-3/4 rounded bg-foreground/10" />
+        <View class="h-2 w-1/2 rounded bg-foreground/5" />
+      </View>
+    </View>
+  );
+}
+
+/** Shown under the queue while AutoMix asks the server for songs that go with this one. */
+function RadioLoading(props: { large?: boolean }) {
+  return (
+    <Animate motion={enterFrom({ y: 6, duration: 240 })} testID="queue-automix-loading">
+      <View class="flex-row items-center gap-2 px-2 pt-3 pb-1">
+        <Icon name="LoaderCircle" size={14} color="primary" class="animate-spin" />
+        <Text class="text-xs text-muted-foreground">{t("radio.loading")}</Text>
+      </View>
+      <Each of={[0, 1, 2]}>{(row) => <GlowRow delay={row() * 150} large={props.large} />}</Each>
+    </Animate>
+  );
+}
+
+/** The queue, with the current song marked; tap to jump, × to remove. */
+export function QueueView(props: { onClose?: () => void; large?: boolean }) {
+  const player = usePlayer();
+  return (
+    <View class="flex-1">
+      <View class={`flex-row items-center gap-2 px-4 ${props.large ? "border-b border-foreground/10 pb-3" : "py-1"}`}>
+        <If when={props.large}>
+          <Icon name="ListMusic" size={18} color="muted-foreground" />
+        </If>
+        <Text class={`font-semibold text-foreground ${props.large ? "text-lg" : ""}`}>{t("player.queue")}</Text>
+        <Text class="flex-1 text-xs text-muted-foreground">{String(player.queue().length)}</Text>
+        <IconButton
+          testID="queue-automix"
+          icon="Infinity"
+          size={18}
+          label={t("action.autoMix")}
+          active={player.state().radio}
+          onPress={() => {
+            const current = player.current();
+            if (player.state().radio) player.stopRadio();
+            else if (current) player.startRadio(current);
+          }}
+        />
+        <If when={player.queue().length}>
+          <IconButton testID="queue-clear" icon="Trash2" size={18} label={t("player.clearQueue")} onPress={() => player.clearQueue()} />
+        </If>
+        <If when={props.onClose}>
+          <IconButton testID="queue-panel-close" icon="X" size={16} label={t("action.close")} onPress={() => props.onClose?.()} />
+        </If>
+      </View>
+    <List
+      testID="queue"
+      each={player.queue()}
+      keyExtractor={(song, index) => `${index}:${song.id}`}
+      class="flex-1"
+      contentClass={props.large ? "gap-1 px-1 pt-3 pb-4" : "px-3 pb-4"}
+      footer={() => (
+        <If when={player.radioLoading()}>
+          <RadioLoading large={props.large} />
+        </If>
+      )}
+      empty={
+        <View class="items-center gap-1 p-6">
+          <Text class="text-center text-muted-foreground">{t("player.queueEmpty")}</Text>
+          <Text class="text-center text-xs text-muted-foreground">{t("player.queueEmptyHint")}</Text>
+        </View>
+      }
+    >
+      {(song, index) => (
+        <View
+          class={`flex-row items-center gap-3 rounded-(--radius) px-2 py-2 hover:bg-foreground/5 ${
+            index() === player.index() ? "bg-foreground/10" : ""
+          }`}
+        >
+          <Button class="flex-1 flex-row items-center gap-3" onPress={() => player.jumpTo(index())}>
+            <View class={`relative ${props.large ? "size-12" : "size-10"}`}>
+              <Cover id={song().coverArt} size={96} class="size-full" />
+              <If when={index() === player.index()}>
+                <View class="absolute inset-0 items-center justify-center rounded-(--radius) bg-black/45">
+                  <Icon name="AudioLines" size={16} color="primary" />
+                </View>
+              </If>
+            </View>
+            <View class="flex-1">
+              <Text
+                class={`line-clamp-1 ${props.large ? "text-base font-medium" : ""} ${
+                  index() === player.index() ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {song().title}
+              </Text>
+              <Text class="line-clamp-1 text-xs text-muted-foreground">{song().artist ?? ""}</Text>
+            </View>
+            <If when={song().duration}>
+              <Text class="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                {formatTime(song().duration ?? 0)}
+              </Text>
+            </If>
+          </Button>
+          <IconButton icon="X" size={16} label={t("action.remove")} onPress={() => player.removeAt(index())} />
+        </View>
+      )}
+    </List>
+    </View>
+  );
+}
+
+type Panel = "cover" | "lyrics" | "queue";
+
+const SLIDE_MS = 420;
+
+/** What the desktop full-screen player shows beside the artwork. */
+export const nowPlayingPanel = signal<Panel>("cover");
+
+/** The full screen player. */
+export function NowPlaying() {
+  const player = usePlayer();
+  const panel = signal<Panel>("cover");
+  /** The seek bar's value while a finger drags it. */
+  const scrub = signal<number | null>(null);
+
+  let wasOpen = false;
+  let wasLyrics = false;
+  effect(() => {
+    const open = player.nowPlayingOpen();
+    const wantLyrics = player.lyricsOpen();
+    if (open && (!wasOpen || (wantLyrics && !wasLyrics))) {
+      panel.set(wantLyrics ? "lyrics" : "cover");
+    }
+    wasOpen = open;
+    wasLyrics = wantLyrics;
+  });
+
+  const duration = () => player.duration() || player.current()?.duration || 0;
+  const togglePanel = (next: Panel) => {
+    const nextPanel = panel() === next ? "cover" : next;
+    player.setLyricsOpen(nextPanel === "lyrics");
+    panel.set(nextPanel);
+  };
+
+  const song = () => player.current();
+  const playing = () => player.playing();
+  const position = () => scrub() ?? player.position();
+  const backdrop = () => {
+    return coverSource(song()?.coverArt, 120);
+  };
+  const subtitle = () => [song()?.artist, song()?.album].filter(Boolean).join(" · ");
+  const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+  /** Small artwork and title above the lyrics or the queue, in place of the big artwork. */
+  const MiniHeader = () => (
+    <Button class="flex-row items-center gap-3 py-1" onPress={() => togglePanel(panel())}>
+      <Cover id={song()?.coverArt} size={160} class="size-14 rounded-lg" />
+      <View class="min-w-0 flex-1">
+        <Text class="line-clamp-1 text-base font-semibold text-foreground">{song()?.title ?? ""}</Text>
+        <Text class="line-clamp-1 text-sm text-muted-foreground">{subtitle()}</Text>
+      </View>
+      <If when={song()}>
+        <LikeButton song={song()!} size={18} />
+      </If>
+    </Button>
+  );
+
+  return (
+    <Dialog
+      testID="now-playing"
+      open={player.nowPlayingOpen() && horizontalSizeClass() !== "regular"}
+      animation="slide"
+      accessibilityLabel={t("player.nowPlaying")}
+      onOpenChange={(event) => {
+        player.setNowPlayingOpen(event.open);
+        if (!event.open) player.setLyricsOpen(false);
+      }}
+      class="size-full"
+    >
+      <TitleBarGap />
+      <View class="overflow-hidden bg-background" style={belowTitleBar()}>
+      {/* The artwork, blurred and darkened, behind everything. */}
+      <If when={backdrop()}>
+        <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
+          <Image
+            src={backdrop()}
+            class="size-full"
+            style={{ filter: "blur(70px) saturate(150%)", transform: [{ scale: 1.5 }] }}
+          />
+          <View class="absolute inset-0 bg-black/50" />
+        </View>
+      </If>
+
+      <View class="flex-1 px-6 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+        <View class="flex-row items-center">
+          <IconButton icon="ChevronDown" size={20} label={t("action.close")} onPress={() => player.setNowPlayingOpen(false)} />
+        </View>
+
+        <View class="min-h-0 flex-1 pt-4">
+          <If when={panel() === "cover"}>
+            <FitSquare max={416}>
+              {(side) => (
+              /* Full size while playing, a little smaller while paused. */
+              <View
+                style={{
+                  width: side,
+                  height: side,
+                  transform: [{ scale: playing() ? 1 : 0.86 }],
+                  boxShadow: [{ x: 0, y: playing() ? 24 : 12, blur: playing() ? 48 : 24, spread: -12, color: "oklch(0 0 0 / 60%)" }],
+                  transitionProperty: "transform, box-shadow",
+                  transitionDuration: 500,
+                  transitionTimingFunction: ease,
+                  borderRadius: 16,
+                }}
+              >
+                <Cover id={song()?.coverArt} size={800} class="size-full rounded-2xl" />
+              </View>
+              )}
+            </FitSquare>
+          </If>
+          <If when={panel() !== "cover"}>
+            <View class="min-h-0 flex-1 gap-3">
+              <MiniHeader />
+              <View class="min-h-0 flex-1 -mx-6">
+                <If when={panel() === "lyrics"}>
+                  <LyricsView />
+                </If>
+                <If when={panel() === "queue"}>
+                  <QueueView />
+                </If>
+              </View>
+            </View>
+          </If>
+        </View>
+
+        <View class="gap-5 pt-5">
+          <If when={panel() === "cover"}>
+            <View class="flex-row items-center gap-3">
+              <View class="min-w-0 flex-1 gap-0.5">
+                <Text class="line-clamp-1 text-xl font-bold text-foreground">{song()?.title ?? ""}</Text>
+                <If
+                  when={song()?.artistId}
+                  else={<Text class="line-clamp-1 text-base text-muted-foreground">{song()?.artist ?? ""}</Text>}
+                >
+                  <Button
+                    class="self-start"
+                    onPress={() => {
+                      player.setNowPlayingOpen(false);
+                      openArtist(song()!.artistId!, song()?.artist ?? "");
+                    }}
+                  >
+                    <Text class="line-clamp-1 text-base text-muted-foreground">{song()?.artist ?? ""}</Text>
+                  </Button>
+                </If>
+              </View>
+              <If when={song()}>
+                <LikeButton song={song()!} size={20} />
+              </If>
+            </View>
+          </If>
+
+          <View class="gap-1.5">
+            <RangeSlider
+              testID="seek"
+              accessibilityLabel={t("player.nowPlaying")}
+              max={Math.max(duration(), 1)}
+              value={position()}
+              onChange={(value) => scrub.set(value)}
+              onChangeEnd={(value) => {
+                player.seek(value);
+                scrub.set(null);
+              }}
+            />
+            <View class="flex-row justify-between">
+              <Text class="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                {formatTime(position())}
+              </Text>
+              <Text class="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                {`-${formatTime(Math.max(0, duration() - position()))}`}
+              </Text>
+            </View>
+          </View>
+
+          <View class="flex-row items-center justify-between">
+            <IconButton
+              icon="Shuffle"
+              size={17}
+              label={t("action.shuffle")}
+              active={player.state().shuffle}
+              onPress={() => player.toggleShuffle()}
+            />
+            <Button
+              accessibilityLabel={t("action.previous")}
+              class="size-12 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10"
+              onPress={() => player.previous()}
+            >
+              <Icon name="SkipBack" size={22} filled color="foreground" />
+            </Button>
+            <Button
+              testID="now-playing-toggle"
+              accessibilityLabel={playing() ? t("action.pause") : t("action.play")}
+              class="size-15 items-center justify-center rounded-full bg-foreground active:scale-95"
+              style={{ boxShadow: [{ x: 0, y: 8, blur: 24, spread: -8, color: "oklch(0 0 0 / 50%)" }] }}
+              onPress={() => player.toggle()}
+            >
+              <Icon
+                name={playing() ? "Pause" : "Play"}
+                size={24}
+                color="background"
+                filled
+                class={playing() ? undefined : "ml-0.5"}
+              />
+            </Button>
+            <Button
+              accessibilityLabel={t("action.next")}
+              class="size-12 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10"
+              onPress={() => player.next()}
+            >
+              <Icon name="SkipForward" size={22} filled color="foreground" />
+            </Button>
+            <IconButton
+              icon={player.state().repeat === "one" ? "Repeat1" : "Repeat"}
+              size={17}
+              label={t("action.repeat")}
+              active={player.state().repeat !== "off"}
+              onPress={() => player.cycleRepeat()}
+            />
+          </View>
+
+          <View class="flex-row items-center justify-between px-2">
+            <IconButton
+              testID="now-playing-lyrics"
+              icon="MicVocal"
+              size={17}
+              label={t("player.lyrics")}
+              active={panel() === "lyrics"}
+              onPress={() => togglePanel("lyrics")}
+            />
+            <SleepTimerControl />
+            <IconButton
+              testID="now-playing-queue"
+              icon="ListMusic"
+              size={17}
+              label={t("player.queue")}
+              active={panel() === "queue"}
+              onPress={() => togglePanel("queue")}
+            />
+            <If when={song()} else={<View class="size-12" />}>
+              <View class="size-12 items-center justify-center">
+                <TrackMenu song={song()!} onPlay={() => player.play()} size={17} />
+              </View>
+            </If>
+          </View>
+        </View>
+      </View>
+      </View>
+    </Dialog>
+  );
+}
+
+/**
+ * Desktop full-screen player: fills the space between the window header and the player bar
+ * (which keeps the transport controls), with the artwork and title centered.
+ */
+export function NowPlayingPane(props: { bottomInset?: number }) {
+  const player = usePlayer();
+  const panel = nowPlayingPanel;
+
+  effect(() => {
+    const open = player.nowPlayingOpen();
+    const lyrics = player.lyricsOpen();
+    if (!open) panel.set("cover");
+    else if (lyrics) panel.set("lyrics");
+    else if (panel() === "lyrics") panel.set("cover");
+  });
+
+  const togglePanel = (next: Panel) => {
+    const nextPanel = panel() === next ? "cover" : next;
+    player.setLyricsOpen(nextPanel === "lyrics");
+    panel.set(nextPanel);
+  };
+  const close = () => {
+    player.setNowPlayingOpen(false);
+    player.setLyricsOpen(false);
+  };
+  const backdrop = () => {
+    return coverSource(player.current()?.coverArt, 120);
+  };
+
+  // Slide up on open, down on close: stay mounted until the closing slide ends.
+  const mounted = signal(false);
+  const shown = signal(false);
+  const height = signal(0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  effect(() => {
+    const open = player.nowPlayingOpen();
+    if (timer) clearTimeout(timer);
+    if (open) {
+      mounted.set(true);
+      // One frame at the off-screen position first, so the slide has a start.
+      timer = setTimeout(() => shown.set(true), 16);
+    } else {
+      shown.set(false);
+      timer = setTimeout(() => mounted.set(false), SLIDE_MS + 50);
+    }
+  });
+  const offset = () => height() || windowSize().height;
+
+  return (
+    <If when={mounted() && player.current()}>
+      <View
+        testID="now-playing"
+        accessibilityLabel={t("player.nowPlaying")}
+        class="absolute inset-0 z-[5] overflow-hidden bg-background"
+        onLayout={({ bounds }) => height.set(Math.round(bounds.size.height))}
+        style={{
+          transform: [{ translateY: shown() ? 0 : offset() }],
+          pointerEvents: shown() ? "auto" : "none",
+          transitionProperty: "transform",
+          transitionDuration: SLIDE_MS,
+          transitionTimingFunction: shown() ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
+        }}
+      >
+        <If when={backdrop()}>
+          <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
+            <Image src={backdrop()} class="size-full" style={{ filter: "blur(80px) saturate(140%)", transform: [{ scale: 1.4 }] }} />
+            <View class="absolute inset-0 bg-black/55" />
+          </View>
+        </If>
+
+        <View class="flex-1" style={{ paddingBottom: props.bottomInset ?? 0 }}>
+          <View class="flex-row justify-end px-3 pt-3">
+            <IconButton testID="now-playing-close" icon="ChevronDown" size={22} label={t("action.close")} onPress={close} />
+          </View>
+
+          <View class="min-h-0 flex-1 items-center justify-center px-8">
+            <If when={panel() === "cover"}>
+              <Animate
+                motion={enterFrom({ scale: 0.94 })}
+                replayOn={() => player.current()?.id}
+                class="min-h-0 w-full flex-1 items-center justify-center gap-6 pb-4"
+              >
+                <FitSquare max={416} reserve={110}>
+                  {(side) => (
+                    <View class="w-full items-center gap-6">
+                      <View style={{ width: side, height: side }}>
+                        <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
+                      </View>
+                      <View class="w-full max-w-[40rem] items-center gap-1.5">
+                        <Text class="line-clamp-1 text-center text-3xl font-bold text-foreground">{player.current()?.title ?? ""}</Text>
+                        <Text class="line-clamp-1 text-center text-base text-muted-foreground">
+                          {[player.current()?.artist, player.current()?.album].filter(Boolean).join(" · ")}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </FitSquare>
+              </Animate>
+            </If>
+            <If when={panel() !== "cover"}>
+              <View class="min-h-0 w-full flex-1 flex-row">
+                <View class="min-w-0 flex-1 items-center justify-center gap-6 px-6 pb-4">
+                  <FitSquare max={416} reserve={110}>
+                    {(side) => (
+                      <View class="w-full items-center gap-6">
+                        <View style={{ width: side, height: side }}>
+                          <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
+                        </View>
+                        <View class="w-full max-w-[30rem] items-center gap-1.5">
+                          <Text class="line-clamp-1 text-center text-3xl font-bold text-foreground">{player.current()?.title ?? ""}</Text>
+                          <Text class="line-clamp-1 text-center text-base text-muted-foreground">
+                            {[player.current()?.artist, player.current()?.album].filter(Boolean).join(" · ")}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </FitSquare>
+                </View>
+                <View class="min-w-0 flex-1 px-6">
+                  <If when={panel() === "lyrics"}>
+                    <Animate motion={enterFrom({ x: 40 })} class="min-h-0 w-full flex-1">
+                      <LyricsView large />
+                    </Animate>
+                  </If>
+                  <If when={panel() === "queue"}>
+                    <Animate motion={enterFrom({ x: 40 })} class="min-h-0 w-full max-w-[42rem] flex-1 pt-6 pb-4">
+                      <QueueView large onClose={() => togglePanel("queue")} />
+                    </Animate>
+                  </If>
+                </View>
+              </View>
+            </If>
+          </View>
+
+          <View class="flex-row justify-end gap-1 px-3 pb-3">
+            <IconButton
+              testID="now-playing-lyrics"
+              icon="MicVocal"
+              size={18}
+              label={t("player.lyrics")}
+              active={panel() === "lyrics"}
+              onPress={() => togglePanel("lyrics")}
+            />
+            <IconButton
+              testID="now-playing-queue"
+              icon="ListMusic"
+              size={18}
+              label={t("player.queue")}
+              active={panel() === "queue"}
+              onPress={() => togglePanel("queue")}
+            />
+          </View>
+        </View>
+      </View>
+    </If>
+  );
+}

@@ -1,0 +1,644 @@
+import { expect, open, test } from "nsh/test";
+
+const ok = (extra: object = {}) => ({
+  body: { "subsonic-response": { status: "ok", version: "1.16.1", ...extra } },
+});
+
+const song = { id: "s1", title: "First Song", artist: "Kanso Band", artistId: "ar1", albumId: "al1", coverArt: "al1", album: "Blue Album", duration: 200, suffix: "mp3" };
+const song2 = { id: "s2", title: "Second Song", artist: "Kanso Band", artistId: "ar1", albumId: "al1", album: "Blue Album", duration: 180, suffix: "mp3" };
+
+const network = {
+  "GET https://music.test/rest/ping*": ok(),
+  "GET https://music.test/rest/scrobble*": ok(),
+  "GET https://music.test/rest/getAlbumList2*": ok({ albumList2: { album: [] } }),
+  "GET https://music.test/rest/getCoverArt*": { status: 404 },
+  "GET https://music.test/rest/stream*": { body: "" },
+  "GET https://music.test/rest/search3*": ok({
+    searchResult3: {
+      song: [song],
+      album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }],
+      artist: [{ id: "ar1", name: "Kanso Band", albumCount: 1 }],
+    },
+  }),
+  "GET https://music.test/rest/star*": ok(),
+  "GET https://music.test/rest/setRating*": ok(),
+  "GET https://music.test/rest/getStarred2*": ok({ starred2: { song: [], album: [], artist: [] } }),
+  "GET https://music.test/rest/getUser*": ok({ user: { username: "me", adminRole: false } }),
+  "GET https://music.test/rest/getPlaylists*": ok({
+    playlists: { playlist: [{ id: "p1", name: "Mix", owner: "me", songCount: 1 }] },
+  }),
+  "GET https://music.test/rest/getPlaylist?*": ok({
+    playlist: { id: "p1", name: "Mix", owner: "me", songCount: 1, entry: [song2] },
+  }),
+  "GET https://music.test/rest/updatePlaylist*": ok(),
+  "GET https://music.test/rest/createPlaylist*": ok({ playlist: { id: "p9", name: "Covers", owner: "me" } }),
+  "POST https://music.test/rest/createPlaylist*": ok({ playlist: { id: "p9", name: "Covers", owner: "me" } }),
+  "GET https://music.test/rest/getSong?*": ok({ song: { ...song, contentType: "audio/mpeg", bitRate: 320, playCount: 7 } }),
+  "POST https://music.test/rest/updatePlaylist*": ok(),
+};
+
+// MenuButton opens only on a desktop headless (phones show the system's menu).
+async function connect(platform?: "windows", size: { width?: number; height?: number } = {}, extra: Record<string, unknown> = {}) {
+  const app = await open("./App.tsx", { network: { ...network, ...extra }, platform, ...size });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor(size.width ? "id:side-search" : "id:tab-search");
+  return app;
+}
+
+test("searches, plays, likes and adds a song to a playlist", async () => {
+  const app = await connect("windows");
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.waitFor("text:Kanso Band");
+  await app.press("id:song-s1");
+  await app.waitUntil(() => app.audio().some((call) => call.command === "open" && String(call.src).includes("id=s1")));
+
+  await app.press("id:like-s1");
+  await app.waitUntil(() => app.requests().some((request) => request.url.includes("/rest/star") && request.url.includes("id=s1")));
+
+  await app.press("id:menu-s1");
+  await app.press("text:Add to playlist");
+  await app.waitFor("id:add-to-p1");
+  await app.press("id:add-to-p1");
+  await app.waitUntil(() =>
+    app.requests().some((request) => request.url.includes("updatePlaylist") && `${request.url}${request.body ?? ""}`.includes("s1")),
+  );
+
+  await app.press("id:menu-s1");
+  await app.press("text:Song info");
+  await app.waitFor("id:song-info >> text:320 kbps");
+  expect(app.texts()).toContain("MP3 · audio/mpeg");
+  await app.press("id:song-info >> text:Close");
+
+  await app.press("id:menu-s1");
+  await app.press("text:Rating");
+  await app.press("text:4 stars");
+  await app.waitUntil(() => app.requests().some((request) => request.url.includes("setRating") && request.url.includes("rating=4")));
+
+  await app.press("id:menu-s1");
+  await app.press("text:Share");
+  await app.waitFor("id:share-create");
+});
+
+test("All search results use two columns only when there is enough room", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:artist-ar1");
+
+  const songs = app.layout("id:search-preview-songs")!;
+  const albums = app.layout("id:search-preview-albums")!;
+  const artist = app.layout("id:artist-ar1")!;
+  const albumCard = app.layout("id:search-preview-albums >> id:album-al1")!;
+  expect(albumCard.width).toBeLessThan(albums.width);
+  expect(albums.x).toBeGreaterThanOrEqual(songs.x + songs.width);
+  expect(albums.y).toBe(songs.y);
+  expect(artist.y).toBeGreaterThanOrEqual(Math.max(songs.y + songs.height, albums.y + albums.height));
+
+  await app.setViewport(800, 800);
+  const stackedSongs = app.layout("id:search-preview-songs")!;
+  const stackedAlbums = app.layout("id:search-preview-albums")!;
+  expect(stackedAlbums.x).toBe(stackedSongs.x);
+  expect(stackedAlbums.y).toBeGreaterThanOrEqual(stackedSongs.y + stackedSongs.height);
+
+  await app.press("id:search-preview-albums >> text:See all");
+  await app.waitFor("id:album-al1");
+  expect(app.shows("id:search-preview-songs")).toBe(false);
+});
+
+test("library opens a playlist and settings", async () => {
+  const app = await connect();
+  expect(app.shows("id:window-header")).toBe(false);
+  await app.press("id:tab-library");
+  await app.press("id:library-playlists");
+  await app.waitFor("id:playlist-p1");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:song-s2");
+  await app.press("id:playlist-play");
+  await app.waitUntil(() => app.audio().some((call) => call.command === "open" && String(call.src).includes("id=s2")));
+
+  await app.press("id:tab-library");
+  await app.press("id:library-settings");
+  await app.waitFor("id:settings-menu");
+  expect(app.shows("id:settings-content")).toBe(false);
+  await app.press("id:settings-section-appearance");
+  await app.waitFor("id:settings-content");
+  expect(app.shows("id:settings-menu")).toBe(false);
+  const primary = app.viewStyle("id:accent-green");
+  await app.press("id:accent-green");
+  expect(app.storage()["kanso:accent"]).toBe('"green"');
+  expect(primary).not.toBeNull();
+  await app.press("id:settings-font");
+  await app.press("text:Prompt");
+  await app.waitUntil(() => app.storage()["kanso:font"] === '"prompt"');
+  await app.waitFor("id:settings-font >> text:Prompt");
+
+  await app.press("id:settings-back");
+  await app.waitFor("id:settings-menu");
+  await app.press("id:settings-section-lyrics");
+  await app.press("id:settings-phonetic");
+  await app.waitUntil(() => app.storage()["kanso:phoneticLyrics"] === "true");
+  await app.press("id:settings-close");
+  await app.waitUntil(() => !app.shows("id:settings"));
+  await app.waitFor("id:library-settings");
+});
+
+test("the phone Settings tab opens settings without leaving the current page", async () => {
+  const app = await connect();
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+
+  await app.press("id:tab-settings");
+  await app.waitFor("id:settings-menu");
+  await app.press("id:settings-close");
+  await app.waitFor("id:song-s1");
+  expect(app.value("id:search-input")).toBe("first");
+  expect(app.accessibility("id:tab-search")?.selected).toBe(true);
+});
+
+test("desktop uses the sidebar when wide and tabs at phone size", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  expect(app.shows("id:tab-home")).toBe(false);
+  expect(app.shows("id:tab-settings")).toBe(false);
+  await app.press("id:side-playlists");
+  await app.waitFor("id:page-title >> text:Playlists");
+  await app.waitFor("id:window-header >> text:Kanso");
+  await app.press("id:playlist-p1");
+  expect(app.shows("id:window-header >> id:nav-back")).toBe(false);
+  await app.press("id:page-header >> id:nav-back");
+  await app.waitFor("id:page-title >> text:Playlists");
+  await app.press("id:playlist-p1");
+  await app.press("id:playlist-play");
+  await app.waitFor("id:window-header >> text:Second Song");
+  await app.press("id:player-toggle");
+  await app.waitFor("id:window-header >> text:Kanso");
+  await app.press("id:player-toggle");
+  await app.press("id:player-mute");
+  await app.press("id:side-settings");
+  await app.press("id:settings-font");
+  await app.waitFor("text:Sarabun");
+  const systemFont = app.layout("id:settings-font-option-system");
+  const sarabun = app.layout("id:settings-font-option-sarabun");
+  expect(systemFont?.width ?? 0).toBeGreaterThan(120);
+  expect(systemFont?.height).toBe(sarabun?.height);
+  await app.press("text:Sarabun");
+  await app.waitUntil(() => app.storage()["kanso:font"] === '"sarabun"');
+  await app.waitFor("text:Sarabun");
+  await app.press("id:settings-close");
+  await app.waitFor("label:Unmute");
+  await app.press("id:side-favorites");
+  await app.waitFor("text:Nothing starred yet");
+  await app.press("id:side-playlists");
+  await app.waitFor("id:playlist-p1");
+
+  await app.setViewport(360, 640);
+  await app.waitFor("id:tab-home");
+  expect(app.shows("id:side-playlists")).toBe(false);
+  await app.press("id:tab-library");
+  await app.waitFor("id:library-playlists");
+});
+
+test("desktop Home returns from a child page and from another sidebar section", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 }, {
+    "GET https://music.test/rest/getAlbumList2*": ok({
+      albumList2: { album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] },
+    }),
+  });
+  await app.press("id:home >> text:See all >> nth=0");
+  await app.waitFor("id:page-header >> text:Recently added");
+  expect(app.accessibility("id:side-home")?.selected).toBe(false);
+  await app.press("id:side-home");
+  await app.waitFor("id:home");
+  expect(app.accessibility("id:side-home")?.selected).toBe(true);
+  expect(app.shows("id:nav-back")).toBe(false);
+
+  await app.press("id:side-playlists");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:page-header >> text:Mix");
+  await app.press("id:side-home");
+  await app.waitFor("id:home");
+  expect(app.shows("id:nav-back")).toBe(false);
+});
+
+test("desktop settings opens as a two-pane popup without changing pages", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-search");
+  await app.type("id:search-input", "first");
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-font");
+  const popup = app.layout("id:settings");
+  const backdrop = app.layout("id:settings-backdrop");
+  const menu = app.layout("id:settings-menu");
+  const content = app.layout("id:settings-content");
+  if (!popup || !backdrop || !menu || !content) throw new Error("Settings popup is incomplete");
+  expect(Math.abs(popup.x + popup.width / 2 - backdrop.x - backdrop.width / 2)).toBeLessThan(2);
+  const topGap = popup.y - backdrop.y;
+  const bottomGap = backdrop.y + backdrop.height - popup.y - popup.height;
+  expect(topGap).toBeGreaterThan(32);
+  // The window header still drags the window while the popup is open.
+  const gap = app.layout("id:title-bar-gap");
+  expect(gap?.y).toBe(0);
+  expect(gap?.height).toBe(backdrop.y);
+  expect(Math.abs(topGap - bottomGap)).toBeLessThan(2);
+  expect(menu.width).toBe(248);
+  expect(content.x).toBeGreaterThan(menu.x);
+
+  await app.press("id:settings-section-servers");
+  await app.press("id:server-add");
+  await app.waitFor("id:server-add-dialog >> id:server-url");
+  expect(app.layout("id:server-add-dialog")?.width).toBe(560);
+  await app.back();
+  await app.waitUntil(() => !app.shows("id:server-url"));
+  await app.waitFor("id:server-add");
+  await app.press("id:settings-backdrop", { position: { x: backdrop.width / 2, y: topGap / 2 } });
+  await app.waitUntil(() => !app.shows("id:settings"));
+  expect(app.value("id:search-input")).toBe("first");
+});
+
+test("settings fills a smaller window below the title bar and restores the centered popup", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-settings");
+  await app.press("id:settings-section-servers");
+  await app.waitFor("id:server-add");
+
+  await app.setViewport(800, 640);
+  const settings = app.layout("id:settings");
+  expect(settings?.width).toBe(800);
+  expect(settings?.y).toBe(44);
+  expect(settings?.height).toBe(596);
+  expect(app.shows("id:settings-menu")).toBe(true);
+  expect(app.shows("id:settings-backdrop")).toBe(false);
+  await app.waitFor("id:server-add");
+
+  await app.setViewport(1280, 800);
+  await app.waitFor("id:settings-backdrop");
+  expect(app.layout("id:settings")?.width).toBe(1060);
+  await app.waitFor("id:server-add");
+});
+
+test("switches display style to Liquid Glass and shows glass controls", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-ui-style");
+  expect(app.shows("id:settings-glass-brightness")).toBe(false);
+  expect(app.shows("id:settings-glass-blur")).toBe(false);
+
+  await app.press("id:settings-ui-style-glass");
+  await app.waitFor("id:settings-glass-brightness");
+  await app.waitFor("id:settings-glass-blur");
+
+  await app.press("id:settings-ui-style-standard");
+  await app.waitUntil(() => !app.shows("id:settings-glass-brightness"));
+  expect(app.shows("id:settings-glass-blur")).toBe(false);
+});
+
+test("home header shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
+  const app = await open("./App.tsx", {
+    platform: "windows",
+    width: 1280,
+    height: 800,
+    network: {
+      ...network,
+      "GET https://music.test/rest/getAlbumList2*": ok({
+        albumList2: { album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] },
+      }),
+      "GET https://music.test/rest/getAlbum?*": ok({
+        album: { id: "al1", name: "Blue Album", artist: "Kanso Band", song: [song] },
+      }),
+    },
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-name", "My Navidrome");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:home");
+
+  await app.waitFor("id:page-header >> text:My Navidrome");
+  expect(app.shows("id:page-header >> text:Kanso")).toBe(false);
+  expect(app.shows("id:window-header >> text:Kanso")).toBe(true);
+  expect(app.viewStyle("id:page-header")?.backgroundColor).toBeFalsy();
+
+  await app.press("id:newest-album-al1");
+  await app.waitFor("id:album-songs >> text:Blue Album");
+  expect(app.shows("id:page-header >> id:nav-back")).toBe(true);
+  expect(app.shows("id:page-header >> text:Blue Album")).toBe(false);
+
+  await app.press("id:nav-back");
+  await app.waitFor("id:home");
+
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-ui-style-glass");
+  await app.press("id:settings-ui-style-glass");
+  await app.waitFor("id:settings-glass-brightness");
+  await app.press("id:settings-close");
+  await app.waitUntil(() => !app.shows("id:settings"));
+
+  expect(app.viewStyle("id:nav")?.backgroundColor).toBeFalsy();
+  expect(app.viewStyle("id:page-header")?.backgroundColor).toBeFalsy();
+  expect(app.viewStyle("id:home")?.backgroundColor).toBeFalsy();
+});
+
+test("switches player bar between docked and floating layout", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-playlists");
+  await app.waitFor("id:playlist-p1");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:playlist-play");
+  await app.press("id:playlist-play");
+  await app.waitFor("id:player-bar");
+
+  const docked = app.layout("id:player-bar");
+  expect(docked?.x).toBe(0);
+  expect(docked?.width).toBe(1280);
+  expect((docked?.y ?? 0) + (docked?.height ?? 0)).toBe(800);
+
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-player-layout");
+  await app.press("id:settings-player-layout-floating");
+  await app.waitUntil(() => app.storage()["kanso:playerLayout"] === '"floating"');
+  await app.press("id:settings-close");
+  await app.waitUntil(() => !app.shows("id:settings"));
+
+  await app.waitUntil(() => app.layout("id:player-bar")?.x === 12);
+  const floating = app.layout("id:player-bar");
+  expect(floating?.x).toBe(12);
+  expect(floating?.width).toBe(1256);
+  expect((floating?.y ?? 0) + (floating?.height ?? 0)).toBe(788);
+
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-player-layout-docked");
+  await app.press("id:settings-player-layout-docked");
+  await app.waitUntil(() => app.storage()["kanso:playerLayout"] === '"docked"');
+  await app.press("id:settings-close");
+  await app.waitUntil(() => !app.shows("id:settings"));
+
+  await app.waitUntil(() => app.layout("id:player-bar")?.x === 0);
+  const restored = app.layout("id:player-bar");
+  expect(restored?.x).toBe(0);
+  expect(restored?.width).toBe(1280);
+  expect((restored?.y ?? 0) + (restored?.height ?? 0)).toBe(800);
+
+  await app.setViewport(360, 640);
+  await app.waitFor("id:tab-home");
+  await app.waitUntil(() => app.layout("id:player-bar")?.x === 8);
+  const compactBar = app.layout("id:player-bar");
+  const tab = app.layout("id:tab-home");
+  if (!compactBar || !tab) throw new Error("Compact player bar or tab is missing");
+  expect(compactBar.x).toBe(8);
+  expect(compactBar.width).toBe(344);
+  expect(compactBar.y + compactBar.height).toBeLessThan(tab.y);
+
+  await app.press("id:tab-library");
+  await app.press("id:library-settings");
+  await app.waitFor("id:settings-section-appearance");
+  await app.press("id:settings-section-appearance");
+  await app.waitFor("id:settings-ui-style");
+  expect(app.shows("id:settings-player-layout")).toBe(false);
+});
+
+test("desktop player bar arranges 3 columns and drives transport, queue, lyrics and sleep timer", async () => {
+  const app = await connect("windows", { width: 1280, height: 800 });
+  await app.press("id:side-playlists");
+  await app.waitFor("id:playlist-p1");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:playlist-play");
+  await app.press("id:playlist-play");
+  await app.waitFor("id:player-bar");
+
+  const open = app.layout("id:player-open");
+  const like = app.layout("id:player-like");
+  const toggle = app.layout("id:player-toggle");
+  const seek = app.layout("id:player-seek");
+  const timer = app.layout("id:player-sleep-timer");
+  const queue = app.layout("id:player-queue");
+  const volume = app.layout("id:player-volume");
+  if (!open || !like || !toggle || !seek || !timer || !queue || !volume) {
+    throw new Error("Desktop player bar controls are incomplete");
+  }
+  expect(open.x + open.width).toBeLessThan(like.x);
+  expect(like.x + like.width).toBeLessThan(toggle.x);
+  expect(toggle.x + toggle.width).toBeLessThan(timer.x);
+  expect(timer.x + timer.width).toBeLessThan(queue.x);
+  expect(queue.x + queue.width).toBeLessThan(volume.x);
+  expect(seek.y).toBeGreaterThan(toggle.y);
+  await app.waitFor("id:player-queue-count >> text:1");
+
+  await app.press("id:player-like");
+  await app.waitUntil(() => app.requests().some((request) => request.url.includes("/rest/star") && request.url.includes("id=s2")));
+
+  await app.press("id:player-shuffle");
+  await app.press("id:player-repeat");
+  await app.press("id:player-stop");
+  await app.waitUntil(() => app.audio().some((call) => call.command === "pause"));
+
+  await app.press("id:player-queue");
+  await app.waitFor("id:queue-panel >> text:Second Song");
+  await app.press("id:queue-panel-close");
+  await app.waitUntil(() => !app.shows("id:queue-panel"));
+
+  await app.press("id:player-sleep-timer");
+  await app.waitFor("id:sleep-timer-dialog");
+  const sleepDialog = app.layout("id:sleep-timer-dialog");
+  const sleepBackdrop = app.layout("id:sleep-timer-backdrop");
+  if (!sleepDialog || !sleepBackdrop) throw new Error("Sleep timer popup is incomplete");
+  expect(app.layout("id:title-bar-gap")?.height).toBe(sleepBackdrop.y);
+  expect(Math.abs(sleepDialog.x + sleepDialog.width / 2 - (sleepBackdrop.x + sleepBackdrop.width / 2))).toBeLessThan(2);
+  expect(Math.abs(sleepDialog.y + sleepDialog.height / 2 - (sleepBackdrop.y + sleepBackdrop.height / 2))).toBeLessThan(2);
+  await app.press("id:sleep-preset-15");
+  await app.press("id:sleep-timer-set");
+  await app.waitFor("id:sleep-timer-cancel");
+  await app.press("id:sleep-timer-cancel");
+  await app.waitUntil(() => !app.shows("id:sleep-timer-cancel"));
+  await app.press("id:sleep-timer-close");
+  await app.waitUntil(() => !app.shows("id:sleep-timer-dialog"));
+
+  await app.press("id:player-lyrics");
+  await app.waitFor("id:now-playing");
+  await app.waitFor("id:now-playing >> text:No lyrics for this song");
+});
+
+test("adds a server from the popup at phone size", async () => {
+  const app = await connect();
+  await app.setViewport(360, 640);
+  await app.press("id:tab-library");
+  await app.press("id:library-settings");
+  await app.press("id:settings-section-servers");
+  expect(app.layout("id:settings")?.width).toBe(360);
+  await app.press("id:server-add");
+  const popup = app.layout("id:server-add-dialog");
+  expect(popup?.width).toBe(360);
+  expect(popup?.height).toBe(640);
+  await app.press("id:server-test");
+  await app.waitFor("id:server-error");
+
+  await app.type("id:server-name", "Second server");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-test");
+  await app.waitFor("id:server-test-success");
+  await app.press("id:server-submit");
+  await app.waitUntil(() => !app.shows("id:server-add-dialog"));
+  await app.waitFor("id:settings-content >> text:Second server");
+  const server = app.layout("id:settings-content >> text:Second server");
+  const addCard = app.layout("id:server-add-card");
+  if (!server || !addCard) throw new Error("Server list or add card is missing");
+  expect(addCard.y).toBeGreaterThan(server.y + server.height);
+});
+
+test("creates a playlist with a picked cover", async () => {
+  const app = await connect();
+  app.onPick(() => [{ name: "cover.png", type: "image/png", data: new Uint8Array([137, 80, 78, 71]) }]);
+  await app.press("id:tab-library");
+  await app.press("id:library-playlists");
+  await app.press("id:playlist-create");
+  await app.press("id:playlist-cover");
+  expect(app.picks()[0]?.kind).toBe("images");
+  await app.waitFor("text:Discard image");
+  await app.type("id:playlist-name", "Covers");
+  await app.press("id:dialog-confirm");
+  await app.waitUntil(() => app.requests().some((request) => request.url.includes("createPlaylist")));
+  // The cover goes through Navidrome's own API, which logs in first.
+  await app.waitUntil(() => app.requests().some((request) => request.url.includes("/auth/login")));
+});
+
+type Shown = { title: string; artist: string; cover: string | null; duration: number; playing: boolean } | null;
+
+/** Waits until what the system's media controls show passes `check`. */
+async function waitForMedia(app: Awaited<ReturnType<typeof open>>, check: (shown: Shown) => boolean) {
+  for (let i = 0; i < 100; i++) {
+    const shown = (await app.fake("kanso-native/media", "state")) as Shown;
+    if (check(shown)) return shown!;
+    await app.wait(50);
+  }
+  throw new Error(`media controls never matched: ${JSON.stringify(await app.fake("kanso-native/media", "state"))}`);
+}
+
+test("the system's media controls show the song and drive the player", async () => {
+  const app = await connect();
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:song-s1");
+  const media = await waitForMedia(app, (shown) => shown?.title === "First Song" && shown.playing);
+  expect(media.artist).toBe("Kanso Band");
+  expect(media.duration).toBeGreaterThan(0);
+  expect(media.cover).toContain("getCoverArt");
+
+  await app.fake("kanso-native/media", "press", ["pause"]);
+  await waitForMedia(app, (shown) => shown?.playing === false);
+  expect(app.audio().some((call) => call.command === "pause")).toBe(true);
+
+  await app.fake("kanso-native/media", "press", ["toggle"]);
+  await waitForMedia(app, (shown) => shown?.playing === true);
+});
+
+test("the profile ranks what was played most", async () => {
+  const albums = [
+    { id: "al1", name: "Blue Album", artist: "Kanso Band", artistId: "ar1", playCount: 12 },
+    { id: "al2", name: "Red Album", artist: "Other", artistId: "ar2", playCount: 3 },
+  ];
+  const app = await connect(undefined, {}, {
+    "GET https://music.test/rest/getAlbumList2*": ok({ albumList2: { album: albums } }),
+    "GET https://music.test/rest/getAlbum?*": ok({ album: { ...albums[0], song: [{ ...song, playCount: 9 }, { ...song2, playCount: 0 }] } }),
+    "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
+  });
+  await app.press("id:tab-library");
+  await app.press("id:library-profile");
+  await app.waitFor("id:top-album-al1");
+  expect(app.texts()).toContain("15");
+  expect(app.texts()).toContain("12 plays");
+  await app.waitFor("id:song-s1");
+  expect(app.shows("id:song-s2")).toBe(false);
+  await app.press("id:top-artist-0");
+  await app.waitFor("id:nav-back");
+});
+
+test("reorders a playlist by dragging and with the buttons", async () => {
+  const app = await connect("windows", {}, {
+    "GET https://music.test/rest/getPlaylist?*": ok({
+      playlist: { id: "p1", name: "Mix", owner: "me", songCount: 2, entry: [song, song2] },
+    }),
+  });
+  await app.press("id:tab-library");
+  await app.press("id:library-playlists");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:song-s2");
+  await app.press("id:playlist-menu");
+  await app.press("text:Reorder songs");
+  await app.waitFor("id:drag-s1");
+  const saved = () =>
+    app
+      .requests()
+      .filter((request) => request.url.includes("updatePlaylist"))
+      .map((request) => decodeURIComponent(`${request.url}&${request.body ?? ""}`));
+  await app.drag("id:drag-s1", { y: 80 });
+  await app.waitUntil(() => saved().length === 1);
+  const first = saved()[0];
+  expect(first.indexOf("songIdToAdd=s2") < first.indexOf("songIdToAdd=s1")).toBe(true);
+
+  await app.press("id:move-up-s1");
+  await app.waitUntil(() => saved().length === 2);
+  const second = saved()[1];
+  expect(second.indexOf("songIdToAdd=s1") < second.indexOf("songIdToAdd=s2")).toBe(true);
+  await app.press("id:reorder-done");
+  await app.waitFor("id:song-s1");
+});
+
+test("the queue clears from the full-screen player", async () => {
+  const app = await connect();
+  await app.press("id:tab-library");
+  await app.press("id:library-playlists");
+  await app.press("id:playlist-p1");
+  await app.press("id:playlist-play");
+  await app.press("id:player-open");
+  await app.press("id:now-playing-queue");
+  await app.waitFor("id:queue-clear");
+  expect(app.texts()).toContain("Second Song");
+  await app.press("id:queue-clear");
+  await app.waitUntil(() => !app.shows("id:player-bar"));
+});
+
+type Presence = { details: string; state: string; start: number | null; end: number | null; paused: boolean } | null;
+
+/** Waits until what Discord shows passes `check`. */
+async function waitForDiscord(app: Awaited<ReturnType<typeof open>>, check: (shown: Presence) => boolean) {
+  for (let i = 0; i < 100; i++) {
+    const shown = (await app.fake("kanso-native/discord", "state")) as Presence;
+    if (check(shown)) return shown!;
+    await app.wait(50);
+  }
+  throw new Error(`Discord never matched: ${JSON.stringify(await app.fake("kanso-native/discord", "state"))}`);
+}
+
+test("Discord shows the song only once the setting is on", async () => {
+  const app = await connect();
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:song-s1");
+  await app.waitUntil(() => app.audio().some((call) => call.command === "open"));
+  await app.wait(400);
+  expect(await app.fake("kanso-native/discord", "state")).toBeNull();
+
+  await app.press("id:tab-library");
+  await app.press("id:library-settings");
+  await app.press("id:settings-section-playback");
+  await app.press("id:settings-discord");
+  await app.waitUntil(() => app.storage()["kanso:discordPresence"] === "true");
+  const shown = await waitForDiscord(app, (p) => p?.details === "First Song");
+  expect(shown.state).toContain("Kanso Band");
+  expect(shown.paused).toBe(false);
+  expect(shown.end! - shown.start!).toBeGreaterThan(0);
+
+  await app.press("id:settings-discord");
+  await waitForDiscord(app, (p) => p === null);
+});

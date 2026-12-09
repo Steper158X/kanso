@@ -1,0 +1,229 @@
+import { effect } from "nsh";
+import { expect, test } from "nsh/test";
+import { readSetting } from "../lib/storage";
+import type { Song } from "../lib/types";
+import { createServersStore } from "../state/servers";
+import type { AudioEngine } from "./engine";
+import { createPlayer } from "./store";
+
+const endpoints: string[] = [];
+const radioSongs = (start: number, count: number) =>
+  Array.from({ length: count }, (_, i) => ({ id: `r${start + i}`, title: `R${start + i}` }));
+globalThis.fetch = (async (input: any) => {
+  const url = new URL(String(input));
+  const endpoint = url.pathname.split("/").pop()!;
+  endpoints.push(`${endpoint}:${url.searchParams.get("submission") ?? ""}`);
+  const body: Record<string, object> = {
+    getSimilarSongs: { similarSongs: { song: radioSongs(1, 12) } },
+  };
+  return new Response(JSON.stringify({ "subsonic-response": { status: "ok", ...(body[endpoint] ?? {}) } }));
+}) as typeof fetch;
+
+class FakeEngine implements AudioEngine {
+  static all: FakeEngine[] = [];
+  playing = false;
+  disposed = false;
+  seeks: number[] = [];
+  currentTime = 0;
+  private listeners: Record<string, (...args: any[]) => void> = {};
+  constructor(readonly src: string, public volume: number) {
+    FakeEngine.all.push(this);
+  }
+  static last() {
+    return FakeEngine.all[FakeEngine.all.length - 1];
+  }
+  async play() {
+    this.playing = true;
+  }
+  pause() {
+    this.playing = false;
+  }
+  seek(seconds: number) {
+    this.seeks.push(seconds);
+    this.currentTime = seconds;
+  }
+  dispose() {
+    this.disposed = true;
+  }
+  onLoad(listener: (duration: number) => void) { this.listeners.load = listener; }
+  onProgress(listener: (time: number, duration: number) => void) { this.listeners.progress = listener; }
+  onBuffer(listener: (buffering: boolean) => void) { this.listeners.buffer = listener; }
+  onEnd(listener: () => void) { this.listeners.end = listener; }
+  onError(listener: (code: string, message: string) => void) { this.listeners.error = listener; }
+  emit(event: string, ...args: unknown[]) {
+    this.listeners[event]?.(...args);
+  }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const songs = (count: number): Song[] =>
+  Array.from({ length: count }, (_, i) => ({ id: `s${i}`, title: `Song ${i}`, duration: 200, suffix: "mp3" }));
+
+async function setup() {
+  FakeEngine.all = [];
+  endpoints.length = 0;
+  const servers = createServersStore();
+  await servers.init();
+  await servers.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: false });
+  const player = createPlayer({ servers, engine: (src, volume) => new FakeEngine(src, volume) });
+  await player.init();
+  return { player, servers };
+}
+
+test("plays a list, advances on end and scrobbles past half", async () => {
+  const { player } = await setup();
+  player.playNow(songs(3), 1, "Album");
+  await tick();
+  const engine = FakeEngine.last();
+  expect(new URL(engine.src).searchParams.get("id")).toBe("s1");
+  expect(engine.playing).toBe(true);
+  expect(player.state()).toMatchObject({ index: 1, playing: true, loading: false, sourceName: "Album" });
+
+  engine.emit("load", 180);
+  engine.emit("progress", 100, 180);
+  expect(player.state().duration).toBe(180);
+  expect(endpoints).toContain("scrobble:true");
+
+  engine.emit("end");
+  expect(engine.disposed).toBe(true);
+  expect(player.current()?.id).toBe("s2");
+  FakeEngine.last().emit("end");
+  expect(player.state().playing).toBe(false);
+  player.dispose();
+});
+
+test("repeat one replays; previous rewinds first; seek and volume reach the engine", async () => {
+  const { player } = await setup();
+  player.playNow(songs(2));
+  player.cycleRepeat();
+  player.cycleRepeat();
+  expect(player.state().repeat).toBe("one");
+  FakeEngine.last().emit("end");
+  expect(player.current()?.id).toBe("s0");
+  expect(FakeEngine.all.length).toBe(2);
+
+  player.seek(50);
+  expect(FakeEngine.last().seeks).toEqual([50]);
+  player.previous();
+  expect(player.state().position).toBe(0);
+  expect(player.current()?.id).toBe("s0");
+
+  player.setVolume(0.3);
+  expect(FakeEngine.last().volume).toBe(0.3);
+  player.toggleMute();
+  expect(FakeEngine.last().volume).toBe(0);
+  player.dispose();
+});
+
+test("falls back to a FLAC conversion when the device cannot decode", async () => {
+  const { player } = await setup();
+  player.playNow(songs(1));
+  const first = FakeEngine.last();
+  first.emit("error", "not-supported", "no decoder");
+  const second = FakeEngine.last();
+  expect(second).not.toBe(first);
+  expect(new URL(second.src).searchParams.get("format")).toBe("flac");
+  second.emit("error", "network", "gone");
+  expect(player.state().error).toBeTruthy();
+  expect(player.state().playing).toBe(false);
+  player.dispose();
+});
+
+test("queue editing keeps the current song", async () => {
+  const { player } = await setup();
+  player.playNow(songs(3), 1);
+  player.playNext([{ id: "n", title: "Next" }]);
+  expect(player.state().queue.map((s) => s.id)).toEqual(["s0", "s1", "n", "s2"]);
+  player.removeAt(0);
+  expect(player.state().index).toBe(0);
+  expect(player.current()?.id).toBe("s1");
+  player.toggleShuffle();
+  expect(player.current()?.id).toBe("s1");
+  expect(player.state().index).toBe(0);
+  player.clearQueue();
+  expect(player.state().queue).toEqual([]);
+  expect(FakeEngine.last().disposed).toBe(true);
+  player.dispose();
+});
+
+test("radio fills the queue with similar songs", async () => {
+  const { player } = await setup();
+  player.startRadio({ id: "seed", title: "Seed" });
+  expect(player.state().radio).toBe(true);
+  await tick();
+  await tick();
+  expect(player.state().queue.length).toBe(13);
+  expect(player.radioLoading()).toBe(false);
+  player.stopRadio();
+  expect(player.state().radio).toBe(false);
+  player.dispose();
+});
+
+test("saves the queue and restores it on the next launch without playing", async () => {
+  const { player, servers } = await setup();
+  player.playNow(songs(3), 2);
+  FakeEngine.last().emit("progress", 42, 200);
+  player.dispose();
+  expect((await readSetting<{ index: number } | null>("player", null))?.index).toBe(2);
+
+  const count = FakeEngine.all.length;
+  const next = createPlayer({ servers, engine: (src, volume) => new FakeEngine(src, volume) });
+  await next.init();
+  expect(next.current()?.id).toBe("s2");
+  expect(next.state().position).toBe(42);
+  expect(next.state().playing).toBe(false);
+  expect(FakeEngine.all.length).toBe(count);
+
+  next.play();
+  expect(FakeEngine.last().seeks).toEqual([]);
+  FakeEngine.last().emit("load", 200);
+  expect(FakeEngine.last().seeks).toEqual([42]);
+  next.dispose();
+});
+
+test("sleep timer pauses at the deadline", async () => {
+  const { player } = await setup();
+  player.playNow(songs(1));
+  player.startSleepTimerAt(Date.now() + 5);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(player.state().playing).toBe(false);
+  expect(player.sleepDeadline()).toBeNull();
+  player.dispose();
+});
+
+test("progress ticks only wake readers of the position", async () => {
+  const { player } = await setup();
+  player.playNow(songs(3));
+  await tick();
+  let currentRuns = 0;
+  let queueRuns = 0;
+  let positionRuns = 0;
+  effect(() => {
+    player.current();
+    currentRuns += 1;
+  });
+  effect(() => {
+    player.queue();
+    queueRuns += 1;
+  });
+  effect(() => {
+    player.position();
+    positionRuns += 1;
+  });
+  await tick();
+  const before = { currentRuns, queueRuns, positionRuns };
+  const engine = FakeEngine.last();
+  for (let second = 1; second <= 5; second += 1) engine.emit("progress", second, 200);
+  await tick();
+  expect(player.position()).toBe(5);
+  expect(player.state().position).toBe(5);
+  expect(currentRuns).toBe(before.currentRuns);
+  expect(queueRuns).toBe(before.queueRuns);
+  expect(positionRuns).toBeGreaterThan(before.positionRuns);
+  player.next();
+  await tick();
+  expect(player.current()?.id).toBe("s1");
+  expect(player.index()).toBe(1);
+  expect(currentRuns).toBeGreaterThan(before.currentRuns);
+  player.dispose();
+});

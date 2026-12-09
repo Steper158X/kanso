@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "kanso-native",
+      "version": "0.1.0",
+      "path": "ext/kanso-native",
+      "module": "kanso-native"
+    }
+  ]
+}
