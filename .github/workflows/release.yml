@@ -92,7 +92,7 @@ jobs:
         run: |
           $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
           if ("v$version" -ne $env:TAG) {
-            throw "Tag $env:TAG does not match nsh.json version $version: raise ""version"" and ""build"" in nsh.json, commit, then tag v$version."
+            throw "Tag $env:TAG does not match nsh.json version ${version}: raise ""version"" and ""build"" in nsh.json, commit, then tag v$version."
           }
 
       - name: Check the signing secrets
