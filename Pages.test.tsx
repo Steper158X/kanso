@@ -675,3 +675,40 @@ test("Discord shows the song only once the setting is on", async () => {
   await app.press("id:settings-discord");
   await waitForDiscord(app, (p) => p === null);
 });
+
+test("edits and deletes a saved server from settings", async () => {
+  const app = await connect();
+  await app.setViewport(360, 640);
+  await app.press("id:tab-library");
+  await app.press("id:library-settings");
+  await app.press("id:settings-section-servers");
+
+  await app.press("id:server-add");
+  await app.type("id:server-name", "Second server");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitUntil(() => !app.shows("id:server-add-dialog"));
+  await app.waitFor("id:settings-content >> text:Second server");
+
+  await app.press("label:More options Second server");
+  await app.press("text:Edit");
+  await app.waitFor("id:server-add-dialog >> text:Edit server");
+  expect(app.shows("id:server-add-dialog >> text:Second server")).toBe(true);
+  await app.clear("id:server-name");
+  await app.type("id:server-name", "Renamed server");
+  await app.press("id:server-submit");
+  await app.waitUntil(() => !app.shows("id:server-add-dialog"));
+  await app.waitFor("id:settings-content >> text:Renamed server");
+  expect(app.shows("id:settings-content >> text:Second server")).toBe(false);
+
+  await app.press("label:More options Renamed server");
+  await app.press("text:Delete");
+  await app.waitFor("id:server-delete-dialog");
+  await app.press("id:server-delete-confirm");
+  await app.waitUntil(() => !app.shows("id:server-delete-dialog"));
+  await app.waitUntil(() => !app.shows("id:settings-content >> text:Renamed server"));
+  // The first server takes over, so the library stays open.
+  await app.waitFor("id:settings-content >> text:Active");
+});

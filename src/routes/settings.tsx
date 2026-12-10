@@ -6,6 +6,7 @@ import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
 import { Segmented } from "../components/common";
+import { Dropdown } from "../components/dropdown";
 import { Icon, type IconName } from "../components/icon";
 import { ServerForm } from "../components/server-form";
 import { locale, LOCALE_OPTIONS, setLocale, t, type MessageKey } from "../i18n";
@@ -183,7 +184,14 @@ function TitleBarSpace(props: { height?: number }) {
 function ServersGroup(props: { titleBarHeight?: number }) {
   const fullScreen = () => windowSize().width < 620 || windowSize().height < 700;
   const servers = useServers();
-  const adding = signal(false);
+  /** The server being edited, `"new"` while adding one, or `null`. */
+  const editing = signal<ServerConfig | "new" | null>(null);
+  const deleting = signal<ServerConfig | null>(null);
+  const removing = signal(false);
+  const editTarget = () => {
+    const value = editing();
+    return value && value !== "new" ? value : null;
+  };
   const asking = signal<ServerConfig | null>(null);
   const password = signal("");
   const remember = signal(true);
@@ -214,6 +222,27 @@ function ServersGroup(props: { titleBarHeight?: number }) {
     }
   }
 
+  async function confirmDelete() {
+    const server = deleting();
+    if (!server || removing()) return;
+    removing.set(true);
+    const wasActive = server.id === servers.activeId();
+    try {
+      await servers.removeServer(server.id);
+      deleting.set(null);
+      toast(t("toast.deleted"), undefined, "success");
+      if (!wasActive) return;
+      // Keep listening on another saved server when one can connect without asking.
+      const fallback = servers.servers().find((item) => servers.passwords()[item.id]);
+      if (fallback) await switchTo(fallback);
+      else closeSettings();
+    } catch (e) {
+      toast(t(subsonicErrorKey(e) as MessageKey), undefined, "error");
+    } finally {
+      removing.set(false);
+    }
+  }
+
   return (
     <View class="gap-3">
       <Group title={t("settings.servers")}>
@@ -235,6 +264,19 @@ function ServersGroup(props: { titleBarHeight?: number }) {
               >
                 <Text class="text-sm text-primary">{t("servers.active")}</Text>
               </If>
+              <Dropdown
+                testID={`server-menu-${server().id}`}
+                accessibilityLabel={`${t("action.more")} ${server().name}`}
+                class="rounded-(--radius) p-2 hover:bg-muted active:bg-muted"
+                entries={[
+                  { id: "edit", label: t("action.edit"), icon: "Pencil" },
+                  "separator",
+                  { id: "delete", label: t("action.delete"), icon: "Trash2", destructive: true },
+                ]}
+                onSelect={(id) => (id === "edit" ? editing.set(server()) : deleting.set(server()))}
+              >
+                <Icon name="EllipsisVertical" size={18} color="muted-foreground" />
+              </Dropdown>
             </Row>
           )}
         </Each>
@@ -245,18 +287,20 @@ function ServersGroup(props: { titleBarHeight?: number }) {
         class={`mx-3 rounded-xl border border-border p-1 ${isGlass() ? "" : "bg-card"}`}
         style={glassPanelStyle()}
       >
-        <Button testID="server-add" class="flex-row items-center gap-2 rounded-(--radius) px-3 py-3 hover:bg-muted active:bg-muted" onPress={() => adding.set(true)}>
+        <Button testID="server-add" class="flex-row items-center gap-2 rounded-(--radius) px-3 py-3 hover:bg-muted active:bg-muted" onPress={() => editing.set("new")}>
           <Icon name="Plus" size={18} color="primary" />
           <Text class="text-primary">{t("servers.add")}</Text>
         </Button>
       </View>
 
       <Dialog
-        open={adding()}
+        open={editing() !== null}
         animation="fade"
-        accessibilityLabel={t("servers.add")}
+        accessibilityLabel={editTarget() ? t("setup.editServer") : t("servers.add")}
         closeOnBackdropPress={false}
-        onOpenChange={({ open }) => adding.set(open)}
+        onOpenChange={({ open }) => {
+          if (!open) editing.set(null);
+        }}
         class="size-full items-center justify-center"
         style={fullScreen() ? undefined : centerBelowTitleBar()}
       >
@@ -276,32 +320,77 @@ function ServersGroup(props: { titleBarHeight?: number }) {
               <Icon name="Server" size={20} color="primary" />
             </View>
             <View class="min-w-0 flex-1 gap-1">
-              <Text class="text-lg font-semibold text-popover-foreground">{t("servers.add")}</Text>
-              <Text class="text-xs text-muted-foreground">{t("setup.subtitle")}</Text>
+              <Text class="text-lg font-semibold text-popover-foreground">
+                {editTarget() ? t("setup.editServer") : t("servers.add")}
+              </Text>
+              <Text class="text-xs text-muted-foreground">{editTarget()?.name ?? t("setup.subtitle")}</Text>
             </View>
             <Button
               testID="server-add-close"
               accessibilityLabel={t("action.close")}
               class="shrink-0 rounded-(--radius) p-2 hover:bg-muted active:bg-muted"
-              onPress={() => adding.set(false)}
+              onPress={() => editing.set(null)}
             >
               <Icon name="X" size={18} color="muted-foreground" />
             </Button>
           </View>
-          <If when={adding()}>
+          <If when={editing() === "new"}>
             <ServerForm
               variant="dialog"
               submitLabel={t("action.connect")}
-              onCancel={() => adding.set(false)}
+              onCancel={() => editing.set(null)}
               onSubmit={async (input) => {
                 const server = await servers.addServer(input);
-                adding.set(false);
+                editing.set(null);
                 toast(t("toast.connected", { name: server.name }), undefined, "success");
               }}
             />
           </If>
+          <Each of={editTarget() ? [editTarget()!] : []}>
+            {(target) => (
+              <ServerForm
+                variant="dialog"
+                initial={target()}
+                initialPassword={servers.passwords()[target().id] ?? ""}
+                onCancel={() => editing.set(null)}
+                onSubmit={async (input) => {
+                  await servers.updateServer(target().id, input);
+                  editing.set(null);
+                  toast(t("toast.saved"), undefined, "success");
+                }}
+              />
+            )}
+          </Each>
         </View>
       </Dialog>
+
+      <PopupDialog
+        testID="server-delete-dialog"
+        role="alertdialog"
+        open={Boolean(deleting())}
+        label={t("servers.deleteTitle")}
+        onClose={() => deleting.set(null)}
+        class={`max-w-md gap-3 rounded-xl border border-border p-5 ${isGlass() ? "" : "bg-popover"}`}
+        style={glassPopoverStyle()}
+      >
+        <Text class="text-lg font-semibold text-popover-foreground">{t("servers.deleteTitle")}</Text>
+        <Text class="text-sm text-muted-foreground">
+          {t("servers.deleteDesc", { name: deleting()?.name ?? "" })}
+        </Text>
+        <View class="flex-row justify-end gap-2 pt-2">
+          <Button class="rounded-(--radius) px-4 py-2 hover:bg-muted active:bg-muted" onPress={() => deleting.set(null)}>
+            <Text class="text-foreground">{t("action.cancel")}</Text>
+          </Button>
+          <Button
+            testID="server-delete-confirm"
+            busy={removing()}
+            class="rounded-(--radius) bg-destructive px-4 py-2"
+            onPress={() => void confirmDelete()}
+          >
+            <Text class="text-white">{t("action.delete")}</Text>
+          </Button>
+        </View>
+      </PopupDialog>
 
       <PopupDialog
         open={Boolean(asking())}
