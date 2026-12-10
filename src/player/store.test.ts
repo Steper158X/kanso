@@ -179,8 +179,15 @@ test("saves the queue and restores it on the next launch without playing", async
 
   next.play();
   expect(FakeEngine.last().seeks).toEqual([]);
+  // Windows aborts a stream sent a seek as it loads: it seeks once it plays.
   FakeEngine.last().emit("load", 200);
+  expect(FakeEngine.last().seeks).toEqual([]);
+  FakeEngine.last().emit("progress", 0.25, 200);
   expect(FakeEngine.last().seeks).toEqual([42]);
+  expect(next.state().position).toBe(42);
+  FakeEngine.last().emit("progress", 43, 200);
+  expect(FakeEngine.last().seeks).toEqual([42]);
+  expect(next.state().position).toBe(43);
   next.dispose();
 });
 

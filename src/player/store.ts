@@ -122,6 +122,8 @@ export function createPlayer(options: PlayerOptions = {}) {
   let source: (PlaybackSource & { autoplay: boolean }) | null = null;
   /** Bumped per engine, so a replaced engine's late events are ignored. */
   let generation = 0;
+  /** Where the current engine starts once it plays (a restored position). */
+  let resumeAt = 0;
   let scrobbledCurrent = false;
   let restored = false;
   let settingsLoaded = false;
@@ -223,19 +225,25 @@ export function createPlayer(options: PlayerOptions = {}) {
     const created = makeEngine(next.url, muted ? 0 : volume);
     engine = created;
 
+    // Windows' media player aborts opening a stream (0x80004004) when it is
+    // sent a seek as soon as it loads, so a resume seeks once it plays.
+    resumeAt = position > 0 ? position : 0;
     created.onLoad((duration) => {
       if (!live()) return;
       if (Number.isFinite(duration) && duration > 0) patch({ duration });
-      if (position > 0) {
+    });
+    created.onProgress((currentTime, duration) => {
+      if (!live()) return;
+      if (resumeAt > 0) {
+        const at = resumeAt;
+        resumeAt = 0;
         try {
-          created.seek(position);
+          created.seek(at);
+          return;
         } catch {
           // a stream that cannot seek starts over
         }
       }
-    });
-    created.onProgress((currentTime, duration) => {
-      if (!live()) return;
       patch({
         position: currentTime,
         ...(Number.isFinite(duration) && duration > 0 ? { duration } : {}),
@@ -455,10 +463,12 @@ export function createPlayer(options: PlayerOptions = {}) {
     const duration = state().duration || current()?.duration || 0;
     const value = Math.min(Math.max(seconds, 0), duration > 0 ? duration : seconds);
     if (!Number.isFinite(value)) return;
+    resumeAt = 0;
     try {
       engine?.seek(value);
     } catch {
-      // not loaded yet: it starts from `position` when it loads
+      // not loaded yet: it moves there once it plays
+      if (engine) resumeAt = value;
     }
     patch({ position: value });
   }
