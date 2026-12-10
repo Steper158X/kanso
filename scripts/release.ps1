@@ -22,7 +22,7 @@
   suffix, such as 0.0.2-beta.1). The updater's default source reads
   releases/latest, which skips pre-releases. Apps on the "prerelease" channel
   (Settings -> Updates) read the copy of the newest manifest that -Publish keeps
-  on the prerelease-channel release instead (see docs/RELEASING.md).
+  on the prerelease-channel release instead.
 
 .EXAMPLE
   ./scripts/release.ps1                 # build into .nsh/release/<version>
@@ -155,7 +155,7 @@ if ($Notes) { $manifestArgs += @("--notes", (Resolve-Path $Notes)) }
 Invoke-Step "update manifest" { nsh update-manifest @manifestArgs }
 
 # A detached Ed25519 signature beside each download, for people who check what
-# they downloaded by hand (docs/RELEASING.md). The updater does not need them:
+# they downloaded by hand. The updater does not need them:
 # the signed latest.json holds each archive's SHA-256.
 $downloads = @($archives.FullName)
 if ($apk) { $downloads += Join-Path $out $apkName }
