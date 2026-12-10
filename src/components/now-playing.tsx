@@ -204,12 +204,27 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
     active();
     manual.set(0);
   });
-  /** How far the lines move up so the sung line sits in the vertical middle. */
-  const shift = () => {
+  /** The shift that puts a line's middle in the vertical middle of the lyrics. */
+  const centerOf = (frame: { y: number; height: number }) => frame.y + frame.height / 2 - viewport() / 2;
+  /**
+   * Keeps a wheel offset within the lyrics: scrolling stops once the first line reaches the middle
+   * going up, or the last line going down, instead of sliding off into empty space.
+   */
+  const clampManual = (offset: number) => {
     const frames = lineFrames();
     const frame = frames[Math.max(0, active())];
+    const count = lyrics()?.lines.length ?? 0;
+    const first = frames[0];
+    const last = frames[count - 1];
+    if (!frame || !first || !last) return 0;
+    const base = centerOf(frame);
+    return Math.min(centerOf(last) - base, Math.max(centerOf(first) - base, offset));
+  };
+  /** How far the lines move up so the sung line sits in the vertical middle. */
+  const shift = () => {
+    const frame = lineFrames()[Math.max(0, active())];
     if (!frame) return 0;
-    return frame.y + frame.height / 2 - viewport() / 2 + manual();
+    return centerOf(frame) + clampManual(manual());
   };
   effect(() => {
     if (animate() || !lineFrames()[Math.max(0, active())] || !viewport()) return;
@@ -264,7 +279,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
               onLayout={({ bounds }) => viewport.set(Math.round(bounds.size.height))}
               onWheel={(event) => {
                 const step = event.deltaMode === "lines" ? event.delta.y * 40 : event.delta.y;
-                manual.set(manual() + step);
+                manual.set(clampManual(manual() + step));
               }}
             >
               <View
