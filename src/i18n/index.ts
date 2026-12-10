@@ -1,4 +1,4 @@
-import { locale as deviceLocale, signal } from "nsh";
+import { signal } from "nsh";
 import { readSetting, writeSetting } from "../lib/storage";
 import { en } from "./locales/en";
 
@@ -66,12 +66,6 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && value in INTL_LOCALES;
 }
 
-/** The app locale for a device's BCP 47 tag (`"th-TH"` → `"th"`), else English. */
-export function localeFromTag(tag: string | undefined): Locale {
-  const language = tag?.split(/[-_]/)[0]?.toLowerCase();
-  return isLocale(language) ? language : "en";
-}
-
 export function t(
   key: MessageKey,
   params?: Record<string, string | number>,
@@ -86,10 +80,10 @@ export function t(
   return text;
 }
 
-/** Loads the saved language, or the device's on first launch. */
+/** Loads the saved language; a fresh install starts in English. */
 export async function initI18n(): Promise<void> {
   const saved = await readSetting<Locale | null>("locale", null);
-  await applyLocale(isLocale(saved) ? saved : localeFromTag(deviceLocale()));
+  await applyLocale(isLocale(saved) ? saved : "en");
 }
 
 let requested: Locale = "en";

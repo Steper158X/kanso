@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { intlLocale, locale, localeFromTag, setLocale, t } from "./index";
+import { intlLocale, locale, setLocale, t } from "./index";
 
 test("translates with params and falls back to English", async () => {
   expect(locale()).toBe("en");
@@ -10,11 +10,4 @@ test("translates with params and falls back to English", async () => {
   expect(intlLocale()).toBe("th-TH");
   expect(t("app.tagline")).toBe("เพลงของคุณ เซิร์ฟเวอร์ของคุณ");
   await setLocale("en");
-});
-
-test("maps device tags to app locales", () => {
-  expect(localeFromTag("th-TH")).toBe("th");
-  expect(localeFromTag("pt_BR")).toBe("pt");
-  expect(localeFromTag("ja-JP")).toBe("en");
-  expect(localeFromTag(undefined)).toBe("en");
 });

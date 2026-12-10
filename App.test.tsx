@@ -119,3 +119,29 @@ test("shows the error for a wrong password", async () => {
   await app.waitFor("id:server-error");
   expect(app.texts().some((text) => text.toLowerCase().includes("password"))).toBe(true);
 });
+
+test("a fresh install starts in English and the setup page can switch language", async () => {
+  const app = await open("./App.tsx", { locale: "th-TH", width: 1280, height: 800 });
+  await app.waitFor("text:Connect your music server");
+
+  // On a wide window the card floats in the middle of the backdrop.
+  const card = app.layout("id:setup-card");
+  expect(card).not.toBeNull();
+  expect(card!.width).toBeLessThan(1280);
+  expect(Math.abs(card!.x + card!.width / 2 - 640)).toBeLessThan(2);
+  expect(Math.abs(card!.y + card!.height / 2 - 400)).toBeLessThan(40);
+
+  await app.press("id:setup-language");
+  await app.press("id:setup-language-option-th");
+  await app.waitFor("text:เพิ่มเซิร์ฟเวอร์แรกเพื่อเริ่มฟังเพลง");
+  await app.waitUntil(() => app.storage()["kanso:locale"] === '"th"');
+});
+
+test("the setup card fills a phone screen", async () => {
+  const app = await open("./App.tsx", { platform: "android", width: 390, height: 844 });
+  await app.waitFor("id:setup-card");
+  const card = app.layout("id:setup-card");
+  expect(card?.x).toBe(0);
+  expect(card?.width).toBe(390);
+  expect(card!.height).toBeGreaterThanOrEqual(844 - 1);
+});
