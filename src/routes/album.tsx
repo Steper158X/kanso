@@ -342,9 +342,10 @@ export function AlbumPage(props: { id: string; topBar?: JSX.Element }) {
   const items = (): Item[] => {
     const list: Item[] = [];
     let disc: number | undefined;
+    const showDiscs = discs() > 1;
     songs().forEach((song, index) => {
       const n = song.discNumber ?? 1;
-      if (discs() > 1 && n !== disc) list.push({ kind: "disc", disc: n });
+      if (showDiscs && n !== disc) list.push({ kind: "disc", disc: n });
       disc = n;
       list.push({ kind: "song", song, index });
     });

@@ -1,8 +1,7 @@
 /**
  * Downloaded songs, for offline playback. StepUnder's Rust side
- * (src-tauri/src/downloads.rs) did the transfer; here `fetch` reads the file
- * and `fs/promises` writes it under the app's data directory
- * (`process.dataDir`). The index of finished files lives in Storage.
+ * (src-tauri/src/downloads.rs) did the transfer; here `fetch` streams each track
+ * into a native writer. The index of finished files lives in Storage.
  */
 import { signal } from "nsh";
 import * as nodeFs from "fs/promises";
@@ -39,10 +38,26 @@ export type DownloadStatus =
   | { state: "queued" | "downloading" | "error"; job: DownloadJob };
 
 type Fs = Pick<typeof nodeFs, "mkdir" | "writeFile" | "unlink">;
+type Writer = {
+  append(chunk: Uint8Array): Promise<void>;
+  commit(): Promise<void>;
+  abort(): Promise<void>;
+};
+type OpenWriter = (folder: string, server: string, filename: string) => Promise<Writer>;
+const CHUNK_SIZE = 256 * 1024;
+class DownloadHttpError extends Error {
+  constructor(readonly status: number) { super(); }
+}
+
+const nativeWriter: OpenWriter = async (folder, server, filename) => {
+  const { DownloadFiles } = await import("kanso-native");
+  return DownloadFiles.start(folder, server, filename);
+};
 
 export interface DownloadsDeps {
   servers?: ServersStore;
   fs?: Fs;
+  openWriter?: OpenWriter;
   fetch?: typeof fetch;
   /** The folder downloads go under; `null` where the app has no data directory. */
   root?: string | null;
@@ -72,6 +87,7 @@ const safe = (part: string) => part.replace(/[^a-zA-Z0-9._-]/g, "_");
 export function createDownloads(deps: DownloadsDeps = {}) {
   const servers = deps.servers ?? useServers();
   const fs = deps.fs ?? nodeFs;
+  const openWriter = deps.openWriter ?? nativeWriter;
   const http = deps.fetch ?? ((input, init) => fetch(input, init));
   /** The app's own folder, used until the user picks another (`downloadDir`). */
   const defaultRoot = deps.root === undefined ? (process.dataDir ? `${process.dataDir}/downloads` : null) : deps.root;
@@ -85,7 +101,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
   const jobs = signal<Record<string, DownloadJob>>({});
   /** Covers saved beside downloaded songs, by `downloadKey(serverId, coverArt)`: their paths. */
   const covers = signal<Record<string, string>>({});
-  const controllers = new Map<string, AbortController>();
+  const transfers = new Map<string, { controller: AbortController; publishing: boolean }>();
   let active = 0;
   let finishedBatch = 0;
 
@@ -175,7 +191,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
 
   function pump() {
     while (active < downloadConcurrency()) {
-      const next = Object.values(jobs()).find((job) => job.state === "queued");
+      const next = Object.values(jobs()).find((job) => job.state === "queued" && !transfers.has(job.key));
       if (!next) break;
       active += 1;
       void run(next).finally(() => {
@@ -196,24 +212,47 @@ export function createDownloads(deps: DownloadsDeps = {}) {
       return;
     }
     const controller = new AbortController();
-    controllers.set(job.key, controller);
+    const transfer = { controller, publishing: false };
+    transfers.set(job.key, transfer);
     setJob(job.key, { ...job, state: "downloading" });
     const format = downloadFormat();
-    const dir = `${folder()}/${safe(job.serverId)}`;
-    const path = `${dir}/${safe(job.song.id)}.${extension(job.song, format)}`;
+    const root = folder()!;
+    const server = safe(job.serverId);
+    const dir = `${root}/${server}`;
+    const filename = `${safe(job.song.id)}.${extension(job.song, format)}`;
+    const path = `${dir}/${filename}`;
+    const signal = controller.signal;
+    let writer: Writer | undefined;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let readAll = false;
+    const stopReading = () => { void reader?.cancel().catch(() => {}); };
+    signal.addEventListener("abort", stopReading);
     try {
-      const response = await http(client.downloadUrl(job.song.id, { format, maxBitRate: downloadBitRate() }), {
-        signal: controller.signal,
-      });
+      const response = await http(client.downloadUrl(job.song.id, { format, maxBitRate: downloadBitRate() }), { signal });
+      reader = response.body?.getReader();
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
+      signal.throwIfAborted();
       await fs.mkdir(dir, { recursive: true });
-      await fs.writeFile(path, bytes);
-      if (!jobs()[job.key]) {
-        // Cancelled while the file was written.
-        await fs.unlink(path).catch(() => {});
-        return;
+      signal.throwIfAborted();
+      writer = await openWriter(root, server, filename);
+      let size = 0;
+      while (reader) {
+        signal.throwIfAborted();
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        for (let offset = 0; offset < chunk.value.length; offset += CHUNK_SIZE) {
+          signal.throwIfAborted();
+          const bytes = chunk.value.subarray(offset, offset + CHUNK_SIZE);
+          await writer.append(bytes);
+          size += bytes.length;
+        }
       }
+      readAll = true;
+      signal.throwIfAborted();
+      // Cancellation ends at the commit point. Once rename starts, the file belongs to the index.
+      transfer.publishing = true;
+      await writer.commit();
+      writer = undefined;
       entries.update((all) => ({
         ...all,
         [job.key]: {
@@ -221,7 +260,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
           serverId: job.serverId,
           songId: job.song.id,
           path,
-          size: bytes.length,
+          size,
           format,
           song: job.song,
           downloadedAt: Date.now(),
@@ -232,10 +271,17 @@ export function createDownloads(deps: DownloadsDeps = {}) {
       await save();
       await saveCover(job.serverId, job.song.coverArt);
     } catch (error) {
-      if (!jobs()[job.key]) return;
-      setJob(job.key, { ...job, state: "error", error: error instanceof Error ? error.message : String(error) });
+      if (signal.aborted || !jobs()[job.key]) return;
+      const message = error instanceof DownloadHttpError ? `HTTP ${error.status}` : t("download.failed");
+      setJob(job.key, { ...job, state: "error", error: message });
     } finally {
-      controllers.delete(job.key);
+      signal.removeEventListener("abort", stopReading);
+      if (reader) {
+        if (!readAll) void reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+      await writer?.abort().catch(() => {});
+      transfers.delete(job.key);
     }
   }
 
@@ -244,7 +290,9 @@ export function createDownloads(deps: DownloadsDeps = {}) {
     if (!serverId) return;
     for (const song of songs) {
       const key = downloadKey(serverId, song.id);
-      controllers.get(key)?.abort();
+      const transfer = transfers.get(key);
+      if (transfer?.publishing) continue;
+      transfer?.controller.abort();
       setJob(key, undefined);
     }
   }

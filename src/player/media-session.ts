@@ -12,55 +12,55 @@ import type { Player } from "./store";
  * changes, or the position jumps (a seek); the commands the user gives there
  * come back one at a time and go to the player.
  */
-export function connectMediaControls(player: Player) {
+export function connectMediaControls(player: Player, controls: Pick<typeof MediaControls, "update" | "clear" | "command"> = MediaControls) {
   const servers = useServers();
   let shown = false;
   let lastPosition = 0;
   let lastAt = 0;
+  let lastSong: ReturnType<Player["current"]>;
+  let lastPlaying: boolean;
+  let lastDuration: number;
+  let lastSeek: number;
 
-  function push(position: number) {
-    const state = untracked(() => player.state());
-    const song = untracked(() => player.current());
+  effect(() => {
+    const song = player.current();
+    const playing = player.playing();
+    const duration = player.duration() || song?.duration || 0;
+    const seek = player.seekRevision();
+    const position = player.position();
     if (!song) {
-      if (shown) void MediaControls.clear();
+      if (shown) void controls.clear();
       shown = false;
       return;
     }
+
+    const now = Date.now();
+    const expected = lastPosition + (playing ? (now - lastAt) / 1000 : 0);
+    if (shown && song === lastSong && playing === lastPlaying && duration === lastDuration && seek === lastSeek &&
+        Math.abs(position - expected) <= 3) return;
+
     const client = untracked(() => servers.client());
-    const duration = state.duration || song.duration || 0;
     shown = true;
+    lastSong = song;
+    lastPlaying = playing;
+    lastDuration = duration;
+    lastSeek = seek;
     lastPosition = position;
-    lastAt = Date.now();
-    void MediaControls.update({
+    lastAt = now;
+    void controls.update({
       title: song.title,
       artist: song.artist || undefined,
       album: song.album || undefined,
       cover: song.coverArt && client ? client.coverUrl(song.coverArt, 512) : undefined,
       duration: duration > 0 ? duration * 1000 : undefined,
       position: position * 1000,
-      playing: state.playing,
+      playing,
     });
-  }
-
-  effect(() => {
-    const song = player.current();
-    const state = player.state();
-    // What these read decides when to push again.
-    void [song?.id, song?.title, state.playing, state.duration];
-    push(untracked(() => player.state().position));
-  });
-
-  // A jump in the position (a seek, here or there): the system's timeline follows.
-  effect(() => {
-    const { position, playing } = player.state();
-    if (!shown) return;
-    const expected = lastPosition + (playing ? (Date.now() - lastAt) / 1000 : 0);
-    if (Math.abs(position - expected) > 3) push(position);
   });
 
   void (async () => {
     for (;;) {
-      const command = await MediaControls.command();
+      const command = await controls.command();
       if (!command) continue;
       handle(player, command);
     }

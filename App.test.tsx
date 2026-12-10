@@ -71,6 +71,29 @@ test("connects to a server, opens an album and plays a song", async () => {
   expect(opens()[2]).toContain("id=s1");
 });
 
+test("plain lyrics appear before optional Japanese readings", async () => {
+  const app = await open("./App.tsx", {
+    network,
+    storage: { "kanso:phoneticLyrics": "true" },
+    clock: {},
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:newest-album-al1");
+  await app.press("id:newest-album-al1");
+  await app.waitFor("id:song-s1");
+  await app.press("id:song-s1");
+  await app.press("id:player-open");
+  await app.press("id:now-playing-lyrics");
+  await app.waitFor("text:音楽が好き");
+  expect(app.shows("text:ongaku ga suki")).toBe(false);
+  await app.waitFor("text:ongaku ga suki", { timeout: 8000 });
+  expect(app.shows("text:音楽が好き")).toBe(true);
+}, 30000);
+
 test("Windows setup uses the integrated title bar", async () => {
   const app = await open("./App.tsx", { platform: "windows", width: 360, height: 640 });
   await app.waitFor("id:server-url");

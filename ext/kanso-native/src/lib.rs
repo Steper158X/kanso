@@ -17,6 +17,7 @@ use keyring_core::{Entry, Error};
 
 mod colors;
 mod discord;
+mod downloads;
 mod folders;
 mod media;
 use nsh_core::{JsonValue, fake::Fake, prelude::*};
@@ -28,6 +29,7 @@ fn native(registry: &mut Registry) {
     registry.module::<media::MediaControls>().fake(media::FAKE_NAME, Arc::new(media::FakeMedia));
     registry.module::<discord::DiscordPresence>().fake(discord::FAKE_NAME, Arc::new(discord::FakeDiscord));
     registry.module::<colors::CoverColors>();
+    registry.module::<downloads::DownloadFiles>();
     registry.module::<folders::Folders>().fake(folders::FAKE_NAME, Arc::new(folders::FakeFolders));
 }
 

@@ -593,6 +593,39 @@ test("reorders a playlist by dragging and with the buttons", async () => {
   await app.waitFor("id:song-s1");
 });
 
+test("playlist reorder virtualizes rows and drags past the viewport", async () => {
+  const songs = [song, song, ...Array.from({ length: 78 }, (_, i) => ({ ...song2, id: `long-${i}`, title: `Long song ${i}` }))];
+  const app = await connect("windows", { width: 1280, height: 800 }, {
+    "GET https://music.test/rest/getPlaylist?*": ok({ playlist: { id: "p1", name: "Mix", owner: "me", songCount: songs.length, entry: songs } }),
+  });
+  await app.press("id:side-playlists");
+  await app.press("id:playlist-p1");
+  await app.press("id:playlist-menu");
+  await app.press("text:Reorder songs");
+  await app.waitFor("id:drag-s1");
+  expect(app.shows("id:drag-long-77")).toBe(false);
+  await app.touch([{ id: 1, actions: [
+    { type: "down", target: "id:drag-s1" },
+    { type: "move", position: { x: 15, y: 175 } },
+    { type: "cancel" },
+  ] }]);
+  expect(app.requests().some((request) => request.url.includes("updatePlaylist"))).toBe(false);
+
+  const handle = app.layout("id:drag-s1");
+  const list = app.layout("id:playlist-reorder");
+  if (!handle || !list) throw new Error("reorder layout is missing");
+  await app.dragAndHold("id:drag-s1", { y: list.y + list.height - 5 - (handle.y + handle.height / 2) });
+  await app.wait(750);
+  await app.drop();
+  const saved = () => app.requests().find((request) => request.url.includes("updatePlaylist"));
+  await app.waitUntil(() => !!saved());
+  const ids = [...decodeURIComponent(`${saved()!.url}&${saved()!.body ?? ""}`).matchAll(/songIdToAdd=([^&]+)/g)]
+    .map((match) => match[1]);
+  expect(ids.length).toBe(songs.length);
+  expect(ids.filter((id) => id === song.id).length).toBe(2);
+  expect(ids.lastIndexOf(song.id)).toBeGreaterThan(Math.floor(list.height / handle.height));
+});
+
 test("the queue clears from the full-screen player", async () => {
   const app = await connect();
   await app.press("id:tab-library");

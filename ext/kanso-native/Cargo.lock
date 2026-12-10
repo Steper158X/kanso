@@ -2301,6 +2301,7 @@ version = "0.1.0"
 dependencies = [
  "android-native-keyring-store",
  "apple-native-keyring-store",
+ "cap-std",
  "discord-rich-presence",
  "fs4",
  "image",

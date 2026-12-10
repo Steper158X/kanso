@@ -81,21 +81,39 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   const player = usePlayer();
   const servers = useServers();
   const lyrics = signal<Lyrics | null | undefined>(undefined);
+  const readings = signal<Lyrics | null>(null);
 
   effect(() => {
     const song = player.current();
     const client = servers.client();
-    const phonetic = phoneticLyrics();
     lyrics.set(undefined);
     if (!song || !client) return;
     let stale = false;
-    void loadLyrics(client, song)
-      .then((found) => (found && phonetic ? withPhonetics(found) : found))
-      .then((found) => {
-        if (!stale) lyrics.set(found);
+    void loadLyrics(client, song).then(
+      (found) => { if (!stale) lyrics.set(found); },
+      () => { if (!stale) lyrics.set(null); },
+    );
+    return () => { stale = true; };
+  });
+
+  effect(() => {
+    const found = lyrics();
+    const enabled = phoneticLyrics();
+    readings.set(null);
+    if (!found || !enabled) return;
+    let stale = false;
+    // Give plain lyrics a frame before loading or running the Japanese tokenizer.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        void withPhonetics(found).then(
+          (result) => { if (!stale) readings.set(result); },
+          () => {},
+        );
       });
+    });
     return () => {
       stale = true;
+      cancelAnimationFrame(frame);
     };
   });
 
@@ -202,8 +220,9 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   const lineClass = props.large ? "gap-5 px-6" : props.compact ? "gap-2 px-5" : "gap-3 px-6";
   const lines = () => (
     <Each of={lyrics()?.lines ?? []}>
-      {(line, index) => (
-        <View
+      {(line, index) => {
+        const reading = () => readings()?.lines[index()]?.phonetic ?? line().phonetic;
+        return <View
           class={line().start !== undefined ? "cursor-pointer" : undefined}
           style={lineStyle(index())}
           onLayout={({ bounds }) => measureLine(index(), bounds.origin.y, bounds.size.height)}
@@ -219,11 +238,11 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
           >
             {line().value}
           </Text>
-          <If when={line().phonetic}>
-            <Text class="text-sm text-muted-foreground">{line().phonetic}</Text>
+          <If when={reading()}>
+            <Text class="text-sm text-muted-foreground">{reading()}</Text>
           </If>
-        </View>
-      )}
+        </View>;
+      }}
     </Each>
   );
 

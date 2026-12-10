@@ -107,6 +107,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   const playingSignal = signal(INITIAL_STATE.playing);
   const positionSignal = signal(INITIAL_STATE.position);
   const durationSignal = signal(INITIAL_STATE.duration);
+  const seekRevision = signal(0);
   const queueOpen = signal(false);
   const nowPlayingOpen = signal(false);
   const lyricsOpen = signal(false);
@@ -470,7 +471,10 @@ export function createPlayer(options: PlayerOptions = {}) {
       // not loaded yet: it moves there once it plays
       if (engine) resumeAt = value;
     }
-    patch({ position: value });
+    batch(() => {
+      patch({ position: value });
+      seekRevision.update((revision) => revision + 1);
+    });
   }
 
   function setVolume(value: number) {
@@ -792,6 +796,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     playing: () => playingSignal(),
     position: () => positionSignal(),
     duration: () => durationSignal(),
+    seekRevision: () => seekRevision(),
     queueOpen: () => queueOpen(),
     setQueueOpen: queueOpen.set,
     nowPlayingOpen: () => nowPlayingOpen(),

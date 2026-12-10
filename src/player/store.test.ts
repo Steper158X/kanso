@@ -4,6 +4,7 @@ import { readSetting } from "../lib/storage";
 import type { Song } from "../lib/types";
 import { createServersStore } from "../state/servers";
 import type { AudioEngine } from "./engine";
+import { connectMediaControls } from "./media-session";
 import { createPlayer } from "./store";
 
 const endpoints: string[] = [];
@@ -72,6 +73,45 @@ async function setup() {
   await player.init();
   return { player, servers };
 }
+
+test("native media follows seeks and playback without publishing each progress tick", async () => {
+  const { player } = await setup();
+  const positions: number[] = [];
+  let press: (command: string) => void = () => {};
+  let clears = 0;
+  connectMediaControls(player, {
+    update: async (now) => { positions.push(now.position ?? -1); },
+    clear: async () => { clears++; },
+    command: () => new Promise((resolve) => { press = resolve; }),
+  });
+  player.playNow(songs(1));
+  await tick();
+  expect(positions.at(-1)).toBe(0);
+  const started = positions.length;
+  const engine = FakeEngine.last();
+  for (let frame = 1; frame <= 8; frame++) engine.emit("progress", frame / 4, 200);
+  await tick();
+  expect(positions.length).toBe(started);
+
+  player.seek(2.5);
+  await tick();
+  expect(positions.slice(started)).toEqual([2500]);
+  press("seekBy:750");
+  await tick();
+  expect(engine.seeks).toEqual([2.5, 3.25]);
+  expect(positions.slice(started)).toEqual([2500, 3250]);
+
+  engine.emit("progress", 20, 200);
+  await tick();
+  expect(positions.at(-1)).toBe(20000);
+  engine.emit("load", 180);
+  await tick();
+  expect(positions.slice(started)).toEqual([2500, 3250, 20000, 20000]);
+  player.clearQueue();
+  await tick();
+  expect(clears).toBe(1);
+  player.dispose();
+});
 
 test("plays a list, advances on end and scrobbles past half", async () => {
   const { player } = await setup();

@@ -9,21 +9,44 @@ globalThis.fetch = (async () =>
 
 const song = (id: string, suffix = "flac") => ({ id, title: id, suffix }) as Song;
 
-async function setup(failing = new Set<string>()) {
+async function setup(failing = new Set<string>(), transfer?: typeof fetch) {
   const servers = createServersStore();
   await servers.init();
   await servers.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: false });
-  const files = new Map<string, number>();
+  const files = new Map<string, Uint8Array>();
+  const temporary = new Set<string>();
   const requested: string[] = [];
   const downloads = createDownloads({
     servers,
     root: "C:/data/downloads",
     fs: {
       mkdir: async () => undefined,
-      writeFile: async (path: any, data: any) => void files.set(String(path), (data as Uint8Array).length),
-      unlink: async (path: any) => void files.delete(String(path)),
-    } as any,
-    fetch: (async (input: any) => {
+      writeFile: async (path, data) => void files.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
+      unlink: async (path) => void files.delete(path),
+    },
+    openWriter: async (folder, server, filename) => {
+      const path = `${folder}/${server}/${filename}`;
+      const chunks: Uint8Array[] = [];
+      temporary.add(path);
+      return {
+        append: async (chunk) => {
+          if (chunk.length > 256 * 1024) throw new Error("oversized write");
+          chunks.push(chunk.slice());
+        },
+        commit: async () => {
+          const payload = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
+          let offset = 0;
+          for (const chunk of chunks) {
+            payload.set(chunk, offset);
+            offset += chunk.length;
+          }
+          files.set(path, payload);
+          temporary.delete(path);
+        },
+        abort: async () => { temporary.delete(path); },
+      };
+    },
+    fetch: transfer ?? (async (input: any) => {
       const url = String(input);
       requested.push(url);
       const id = new URL(url).searchParams.get("id")!;
@@ -31,7 +54,7 @@ async function setup(failing = new Set<string>()) {
     }) as typeof fetch,
   });
   await downloads.init();
-  return { servers, downloads, files, requested };
+  return { servers, downloads, files, temporary, requested };
 }
 
 const settle = async () => {
@@ -78,6 +101,71 @@ test("a failed download can be retried, a queued one cancelled", async () => {
   await settle();
   expect(downloads.status(song("x4"))).toBeNull();
   expect(downloads.status(song("x3"))?.state).toBe("done");
+});
+
+test("streams a track over 8 MiB with its bytes unchanged and publishes it only at EOF", async () => {
+  const size = 9 * 1024 * 1024 + 3;
+  const expected = Uint8Array.from({ length: size }, (_, index) => (index * 11) % 251);
+  let stream: ReadableStreamDefaultController<Uint8Array>;
+  const response = new Response(new ReadableStream<Uint8Array>({ start: (controller) => { stream = controller; } }));
+  const { downloads, files, temporary } = await setup(undefined, async () => response);
+  downloads.download([song("large")]);
+  stream!.enqueue(expected.subarray(0, 300_000));
+  await settle();
+  expect(temporary.size).toBe(1);
+  expect(files.size).toBe(0);
+  for (let offset = 300_000; offset < size; offset += 300_000) stream!.enqueue(expected.subarray(offset, offset + 300_000));
+  stream!.close();
+  await settle();
+  const status = downloads.status(song("large"));
+  expect(status?.state).toBe("done");
+  if (status?.state !== "done") throw new Error("track was not published");
+  const actual = files.get(status.entry.path)!;
+  expect(status.entry.size).toBe(size);
+  expect(actual.length).toBe(size);
+  expect(actual.every((byte, index) => byte === expected[index])).toBe(true);
+  expect(temporary.size).toBe(0);
+});
+
+test("aborting a pending read removes the partial transfer and lets the same song retry", async () => {
+  let cancelled = false;
+  const response = new Response(new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(new Uint8Array([42])),
+    cancel: () => { cancelled = true; },
+  }));
+  let calls = 0;
+  const { downloads, files, temporary } = await setup(undefined, async () => calls++ ? new Response(null) : response);
+  downloads.download([song("abort")]);
+  await settle();
+  expect(temporary.size).toBe(1);
+  downloads.cancel([song("abort")]);
+  await settle();
+  expect(cancelled).toBe(true);
+  expect(temporary.size).toBe(0);
+  expect(files.size).toBe(0);
+  expect(downloads.status(song("abort"))).toBeNull();
+  downloads.retry([song("abort")]);
+  await settle();
+  const result = downloads.status(song("abort"));
+  expect(result?.state === "done" && result.entry.size).toBe(0);
+});
+
+test("transfer failure discards partial bytes without exposing credentials", async () => {
+  let stream: ReadableStreamDefaultController<Uint8Array>;
+  const response = new Response(new ReadableStream<Uint8Array>({ start: (controller) => { stream = controller; } }));
+  const { downloads, files, temporary } = await setup(undefined, async () => response);
+  downloads.download([song("broken")]);
+  stream!.enqueue(new Uint8Array([42]));
+  await settle();
+  expect(temporary.size).toBe(1);
+  stream!.error(new Error("https://music.test/rest/download?p=SECRET"));
+  await settle();
+  const result = downloads.status(song("broken"));
+  expect(result?.state).toBe("error");
+  if (result?.state !== "error") throw new Error("failure was not shown");
+  expect(result.job.error?.includes("SECRET")).toBe(false);
+  expect(temporary.size).toBe(0);
+  expect(files.size).toBe(0);
 });
 
 test("file URLs", () => {

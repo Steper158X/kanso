@@ -13,6 +13,7 @@ log = "0.4"
 serde_json = "1"
 tokio = { version = "1", features = ["sync"] }
 fs4 = "0.13"
+cap-std = "4.0.3"
 # Decodes album covers for their main color (`src/colors.rs`).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
