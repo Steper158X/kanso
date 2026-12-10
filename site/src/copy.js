@@ -31,6 +31,11 @@ export const copy = {
     galleryLabel: '02 / Screenshots',
     galleryHeading: 'A closer look.',
     galleryIntro: 'Explore the library, get lost in the album art, or make the player your own.',
+    galleryPlayback: 'Screenshot playback',
+    galleryPause: 'Pause slideshow',
+    galleryPlay: 'Play slideshow',
+    galleryPrevious: 'Previous screenshot',
+    galleryNext: 'Next screenshot',
     galleryViews: 'App views',
     gallery: {
       home: { name: 'Library', title: 'Pick up where you left off.', body: 'Recently played, new additions and favorites, all within reach.', alt: 'Kanso library with a sidebar and rows of recently added, recently played and starred albums.' },
@@ -75,6 +80,11 @@ export const copy = {
     galleryLabel: '02 / ภาพหน้าจอ',
     galleryHeading: 'ลองดูให้ใกล้ขึ้น',
     galleryIntro: 'เปิดดูคลังเพลง ชมปกอัลบั้มแบบเต็มจอ หรือปรับหน้าตาแอปให้เป็นสไตล์คุณ',
+    galleryPlayback: 'ควบคุมสไลด์ภาพหน้าจอ',
+    galleryPause: 'พักสไลด์',
+    galleryPlay: 'เล่นสไลด์',
+    galleryPrevious: 'ภาพหน้าจอก่อนหน้า',
+    galleryNext: 'ภาพหน้าจอถัดไป',
     galleryViews: 'เลือกภาพหน้าจอแอป',
     gallery: {
       home: { name: 'คลังเพลง', title: 'กลับมาฟังต่อได้ทันที', body: 'รวมอัลบั้มที่เพิ่งเล่น เพิ่มล่าสุด และติดดาวไว้ในหน้าเดียว', alt: 'หน้าคลังเพลง Kanso มีแถบเมนูและแถวอัลบั้มที่เพิ่มล่าสุด เล่นล่าสุด และติดดาว' },

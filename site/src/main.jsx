@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'framer-motion';
+import { LazyMotion, MotionConfig, domAnimation, m, useSpring, useTransform } from 'framer-motion';
 import {
   ArrowDown, ArrowDownToLine, ArrowRight, ArrowUpRight, AudioLines, Disc3, Github,
-  HardDriveDownload, LibraryBig, Monitor, Moon, Server, Settings2, ShieldCheck,
-  Smartphone, Sun, Terminal,
+  HardDriveDownload, Monitor, Moon, Server, ShieldCheck, Smartphone, Sun, Terminal,
 } from 'lucide-react';
 import appIcon from '../../assets/icon.svg';
 import { copy } from './copy';
+import { Gallery } from './Gallery';
 import { screenshots } from './screenshots';
 import './styles.css';
 
@@ -17,8 +17,14 @@ const themeQuery = '(prefers-color-scheme: dark)';
 const root = document.documentElement;
 const platforms = [['Windows', Monitor], ['Linux', Terminal], ['Android', Smartphone]];
 const featureIcons = [Server, HardDriveDownload, AudioLines, ShieldCheck];
-const galleryViews = [['home', LibraryBig], ['playing', Disc3], ['settings', Settings2]];
 const ease = [0.22, 1, 0.36, 1];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const getReducedMotion = () => reducedMotion.matches;
+
+function subscribeToReducedMotion(update) {
+  reducedMotion.addEventListener('change', update);
+  return () => reducedMotion.removeEventListener('change', update);
+}
 
 function storePreference(name, value) {
   try {
@@ -113,8 +119,26 @@ function PlatformList({ t, labelled = false }) {
   );
 }
 
-function Hero({ t, language }) {
-  const reduced = useReducedMotion();
+function Hero({ t, language, reduced }) {
+  const cursorX = useSpring(0, { stiffness: 160, damping: 24 });
+  const cursorY = useSpring(0, { stiffness: 160, damping: 24 });
+  const sheenX = useTransform(cursorX, [-0.5, 0.5], [-85, 85]);
+  const sheenY = useTransform(cursorY, [-0.5, 0.5], [-60, 60]);
+  const tiltX = useTransform(cursorY, [-0.5, 0.5], [3, -3]);
+  const tiltY = useTransform(cursorX, [-0.5, 0.5], [-4, 4]);
+
+  function followPointer(event) {
+    if (reduced || event.pointerType !== 'mouse') return;
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    cursorX.set((event.clientX - left) / width - 0.5);
+    cursorY.set((event.clientY - top) / height - 0.5);
+  }
+
+  function resetPointer() {
+    cursorX.set(0);
+    cursorY.set(0);
+  }
+
   const enter = (delay, y = 12) => reduced ? {} : {
     initial: { opacity: 0, y },
     animate: { opacity: 1, y: 0 },
@@ -133,19 +157,20 @@ function Hero({ t, language }) {
         </div>
         <PlatformList t={t} labelled />
       </m.div>
-      <m.figure className="hero-art" {...enter(0.1, 17)}>
-        <div className="art-pattern" aria-hidden="true" />
+      <m.figure className="hero-art" {...enter(0.1, 17)} onPointerMove={followPointer} onPointerLeave={resetPointer}>
         <figcaption className="art-label"><span><AudioLines size={16} aria-hidden="true" />{t.heroLabel}</span><span className="art-index" aria-hidden="true">A / 01</span></figcaption>
-        <div className="hero-screen">
+        <div className="art-pattern" aria-hidden="true" />
+        <m.div className="art-sheen" style={reduced ? undefined : { x: sheenX, y: sheenY }} aria-hidden="true" />
+        <m.div className="hero-screen" style={reduced ? undefined : { rotateX: tiltX, rotateY: tiltY, transformPerspective: 900 }}>
           <img src={screenshots[language].playing} alt={t.heroAlt} width="1280" height="800" fetchPriority="high" />
-        </div>
+        </m.div>
         <div className="art-footer" aria-hidden="true"><span>33⅓ RPM</span><div /><Disc3 size={21} /></div>
       </m.figure>
     </section>
   );
 }
 
-function Features({ t }) {
+function Features({ t, reduced }) {
   return (
     <section className="shell section features" id="features" aria-labelledby="features-heading">
       <div className="section-intro">
@@ -157,11 +182,14 @@ function Features({ t }) {
         {t.features.map(({ title, body }, index) => {
           const Icon = featureIcons[index];
           return (
-            <article className="feature" key={index}>
+            <m.article className="feature" key={index}
+              initial={reduced ? false : { opacity: 0.75, y: 13 }}
+              whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }}
+              transition={{ duration: reduced ? 0 : 0.5, delay: reduced ? 0 : index * 0.07, ease }}>
               <div className="feature-top" aria-hidden="true"><span className="feature-icon"><Icon size={23} strokeWidth={1.7} /></span><span>0{index + 1}</span></div>
               <h3>{title}</h3>
               <p>{body}</p>
-            </article>
+            </m.article>
           );
         })}
       </div>
@@ -169,53 +197,22 @@ function Features({ t }) {
   );
 }
 
-function Gallery({ t, language }) {
-  const [active, setActive] = useState('home');
-  const reduced = useReducedMotion();
-  const item = t.gallery[active];
-
-  return (
-    <section className="gallery-section" id="screenshots" aria-labelledby="gallery-heading">
-      <div className="shell section gallery">
-        <div className="section-intro">
-          <p className="eyebrow section-mark">{t.galleryLabel}</p>
-          <h2 id="gallery-heading">{t.galleryHeading}</h2>
-          <p>{t.galleryIntro}</p>
-        </div>
-        <div className="gallery-controls" role="group" aria-label={t.galleryViews}>
-          {galleryViews.map(([view, Icon]) => (
-            <button type="button" aria-pressed={active === view} key={view} onClick={() => setActive(view)}>
-              <Icon size={17} aria-hidden="true" />{t.gallery[view].name}
-            </button>
-          ))}
-        </div>
-        <figure className="gallery-frame">
-          <div className="gallery-image">
-            <m.img key={language + active} src={screenshots[language][active]} alt={item.alt} width="1280" height="800"
-              loading={active === 'home' ? 'lazy' : 'eager'} initial={reduced ? false : { opacity: 0.45 }}
-              animate={{ opacity: 1 }} transition={{ duration: 0.3, ease }} />
-          </div>
-          <figcaption className="gallery-caption" aria-live="polite">
-            <span><strong>{item.title}</strong> {item.body}</span>
-            <span className="gallery-count" aria-hidden="true">0{galleryViews.findIndex(([view]) => view === active) + 1} / 03</span>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-  );
-}
-
-function Download({ t }) {
+function Download({ t, reduced }) {
   return (
     <section className="shell section download-section" id="download" aria-labelledby="download-heading">
       <div className="download-card">
-        <div className="download-record" aria-hidden="true"><Disc3 strokeWidth={0.35} /></div>
+        <div className="download-record" aria-hidden="true">
+          <m.div initial={reduced ? false : { rotate: -95 }} whileInView={{ rotate: 0 }}
+            viewport={{ once: true, amount: 0.2 }} transition={{ duration: reduced ? 0 : 1.35, ease }}>
+            <Disc3 strokeWidth={0.35} />
+          </m.div>
+        </div>
         <div className="download-copy">
           <p className="eyebrow">{t.downloadLabel}</p>
           <h2 id="download-heading">{t.downloadHeading}</h2>
           <p>{t.downloadBody}</p>
           <div className="actions">
-            <a className="button download-primary" href={releases + '/latest'}><ArrowDownToLine size={18} aria-hidden="true" />{t.getKanso}</a>
+            <a className="button button-primary" href={releases + '/latest'}><ArrowDownToLine size={18} aria-hidden="true" />{t.getKanso}</a>
             <a className="button button-text" href={releases}>{t.releases}<ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
           <PlatformList t={t} />
@@ -241,17 +238,18 @@ function Footer({ t }) {
 
 function App() {
   const preferences = usePreferences();
+  const reduced = useSyncExternalStore(subscribeToReducedMotion, getReducedMotion);
   const t = copy[preferences.language];
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
       <LazyMotion features={domAnimation} strict>
         <a href="#main" className="skip-link">{t.skip}</a>
         <Header t={t} {...preferences} />
         <main id="main" tabIndex={-1}>
-          <Hero t={t} language={preferences.language} />
-          <Features t={t} />
-          <Gallery t={t} language={preferences.language} />
-          <Download t={t} />
+          <Hero t={t} language={preferences.language} reduced={reduced} />
+          <Features t={t} reduced={reduced} />
+          <Gallery t={t} language={preferences.language} reduced={reduced} />
+          <Download t={t} reduced={reduced} />
         </main>
         <Footer t={t} />
       </LazyMotion>
