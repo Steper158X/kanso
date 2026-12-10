@@ -1,4 +1,4 @@
-import { resource, Scroll, View } from "nsh";
+import { effect, resource, Scroll, signal } from "nsh";
 import { AlbumShelf, EmptyState, ErrorState, Loading, Section } from "../components/common";
 import { floatingScrollInset } from "../components/player-bar";
 import { t, type MessageKey } from "../i18n";
@@ -14,6 +14,25 @@ const SHELVES: { type: AlbumListType; title: MessageKey }[] = [
   { type: "random", title: "home.random" },
 ];
 
+/** The open home page's album shelves, for the refresh button in its header. */
+const shelvesInView = signal<{ refetch: () => void; loading: () => boolean } | null>(null);
+
+/** Set while the header's refresh button reloads the shelves: its icon spins in place of the page's indicator. */
+const quietRefresh = signal(false);
+
+/** Reloads the home page's album shelves from the server, keeping the shown albums until the new ones arrive. */
+export function refreshHome() {
+  const shelves = shelvesInView();
+  if (!shelves) return;
+  quietRefresh.set(true);
+  shelves.refetch();
+}
+
+/** Whether the home page's album shelves are loading. */
+export function homeRefreshing(): boolean {
+  return shelvesInView()?.loading() ?? false;
+}
+
 /** StepUnder's home rows: recently added and played, starred and random albums. */
 export function HomePage() {
   const servers = useServers();
@@ -21,6 +40,10 @@ export function HomePage() {
     () => servers.client(),
     (client) => Promise.all(SHELVES.map((shelf) => client.getAlbumList2(shelf.type, 20))),
   );
+  shelvesInView.set(shelves);
+  effect(() => {
+    if (!shelves.loading()) quietRefresh.set(false);
+  });
   const filled = () =>
     SHELVES.map((shelf, index) => ({ ...shelf, albums: shelves()?.[index] ?? [] })).filter((shelf) => shelf.albums.length);
   return (
@@ -30,7 +53,7 @@ export function HomePage() {
       contentClass="pb-4"
       contentInset={floatingScrollInset()}
       scrollbarInset={floatingScrollInset()}
-      refreshing={shelves.loading() && Boolean(shelves())}
+      refreshing={shelves.loading() && Boolean(shelves()) && !quietRefresh()}
     >
       <If when={!shelves.error()} else={<ErrorState error={shelves.error()} onRetry={() => shelves.refetch()} />}>
         <If when={shelves()} else={<Loading />}>

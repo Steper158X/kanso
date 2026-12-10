@@ -39,7 +39,7 @@ import { PlaylistsPage } from "./routes/playlists";
 import { ProfilePage } from "./routes/profile";
 import { SearchPage } from "./routes/search";
 import { SettingsDialog } from "./routes/settings";
-import { HomePage } from "./routes/home";
+import { HomePage, homeRefreshing, refreshHome } from "./routes/home";
 import { SetupPage } from "./routes/setup";
 import { useCoverCache } from "./state/cover-cache";
 import { useDownloads } from "./state/downloads";
@@ -73,7 +73,7 @@ function boot() {
   return booting;
 }
 
-function PageHeader(props: { title?: string; onBack?: () => void }) {
+function PageHeader(props: { title?: string; onBack?: () => void; action?: JSX.Element }) {
   return (
     <View testID="page-header" class={`flex-row items-center gap-2 pt-3 pb-1 ${pageInsetClass()}`}>
       <If when={props.onBack}>
@@ -90,7 +90,24 @@ function PageHeader(props: { title?: string; onBack?: () => void }) {
       <If when={props.title}>
         <Text class="flex-1 text-lg font-semibold text-foreground line-clamp-1">{props.title}</Text>
       </If>
+      {props.action}
     </View>
+  );
+}
+
+/** What sits at the right of a page's header row: home's refresh button. */
+function headerAction(route: Route): JSX.Element | undefined {
+  if (route.name !== "home") return undefined;
+  return (
+    <Button
+      testID="home-refresh"
+      accessibilityLabel={t("action.refresh")}
+      class="ml-auto rounded-full p-1.5 hover:bg-muted/70 active:bg-muted"
+      disabled={homeRefreshing()}
+      onPress={() => refreshHome()}
+    >
+      <Icon name="RefreshCw" size={18} color="muted-foreground" class={homeRefreshing() ? "animate-spin" : undefined} />
+    </Button>
   );
 }
 
@@ -162,7 +179,7 @@ function Library() {
             headerTransparent={isGlass()}
             headerShadowVisible={false}
             style={{ backgroundColor: "transparent" }}
-            header={<PageHeader title={title(route)} onBack={index() > 0 ? () => nav.pop() : undefined} />}
+            header={<PageHeader title={title(route)} onBack={index() > 0 ? () => nav.pop() : undefined} action={headerAction(route)} />}
           >
             <Page route={route} />
           </NavPage>
@@ -188,7 +205,11 @@ function Library() {
                 when={INLINE_BAR.includes(route().name)}
                 else={
                   <>
-                    <PageHeader title={title(route())} onBack={index() > 0 ? () => nav.pop() : undefined} />
+                    <PageHeader
+                      title={title(route())}
+                      onBack={index() > 0 ? () => nav.pop() : undefined}
+                      action={headerAction(route())}
+                    />
                     <Page route={route()} />
                   </>
                 }
