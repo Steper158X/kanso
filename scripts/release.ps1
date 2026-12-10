@@ -2,7 +2,9 @@
 .SYNOPSIS
   Builds a signed Kanso release: the Windows zip (what the updater installs), the
   Windows installer, the Android APK signed with the release key, and latest.json
-  signed with the update key. Optionally uploads them as a GitHub release.
+  signed with the update key. With -Linux, also the Linux packages (AppImage,
+  .deb, .rpm and the updater's .tar.gz) that scripts/package-linux.sh built on
+  Linux. Optionally uploads them as a GitHub release.
 
 .DESCRIPTION
   The keys live outside the repository, in -Keys (default: ~\.kanso-keys):
@@ -23,11 +25,13 @@
   ./scripts/release.ps1 -Publish        # also create the GitHub release v<version>
   ./scripts/release.ps1 -Publish -Prerelease -Title "Kanso 0.0.1 Beta"
   ./scripts/release.ps1 -Notes CHANGES.md -SkipTests
+  ./scripts/release.ps1 -Linux .\linux-out -Publish   # with scripts/package-linux.sh's output
 #>
 param(
   [string]$Keys = (Join-Path $env:USERPROFILE ".kanso-keys"),
   [string]$Notes,
   [string]$Title,
+  [string]$Linux,
   [switch]$Publish,
   [switch]$Prerelease,
   [switch]$SkipTests
@@ -72,6 +76,20 @@ Invoke-Step "package Android" {
 # for first installs (the updater replaces what either one installed).
 $archives = @(Get-ChildItem $out -File -Filter "*-$version-*.zip")
 if (-not $archives) { throw "nsh package wrote no update archive (is nsh.json's updater set?)" }
+
+# Linux is packaged on Linux (scripts/package-linux.sh): its .tar.gz joins the
+# update archives, the AppImage, .deb and .rpm are for first installs.
+$linuxPackages = @()
+if ($Linux) {
+  if (-not (Test-Path $Linux)) { throw "No Linux packages in $Linux" }
+  $linuxArchives = @(Get-ChildItem $Linux -File -Filter "*-$version-linux-*.tar.gz")
+  $linuxPackages = @(Get-ChildItem $Linux -File | Where-Object { $_.Extension -in ".AppImage", ".deb", ".rpm" })
+  if (-not $linuxArchives) { throw "No *-$version-linux-*.tar.gz in $Linux (built for another version?)" }
+  if ($linuxPackages.Count -ne 3) { throw "Expected an AppImage, a .deb and a .rpm in $Linux" }
+  $archives += @($linuxArchives + $linuxPackages | ForEach-Object { Copy-Item $_.FullName $out -PassThru } |
+    Where-Object { $_.Name -like "*.tar.gz" })
+  $linuxPackages = @($linuxPackages | ForEach-Object { Join-Path $out $_.Name })
+}
 $apk = Get-ChildItem $out -File -Filter "*.apk" | Select-Object -First 1
 $setup = Get-ChildItem $out -File -Filter "*-setup.exe" | Select-Object -First 1
 if (-not $setup) { Write-Warning "No installer: install Inno Setup 6 (winget install JRSoftware.InnoSetup)." }
@@ -89,6 +107,7 @@ $assets = @($archives.FullName) + @(Join-Path $out "latest.json")
 if (Test-Path (Join-Path $out "latest.json.sig")) { $assets += Join-Path $out "latest.json.sig" }
 if ($apk) { $assets += Join-Path $out $apkName }
 if ($setup) { $assets += $setup.FullName }
+$assets += $linuxPackages
 $assets += @(Get-ChildItem $out -File -Filter "notes*.md" | ForEach-Object FullName)
 
 Write-Host ""

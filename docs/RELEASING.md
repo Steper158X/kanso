@@ -55,12 +55,14 @@ keytool -genkeypair -keystore "$env:USERPROFILE\.kanso-keys\kanso-release.jks" -
    git push origin v1.1.0
    ```
 
-3. workflow **Release** (`.github/workflows/release.yml`) จะรัน `scripts/release.ps1` บน Windows runner: type check + เทสต์, ทำ package Windows (zip สำหรับ updater + installer `-setup.exe`) และ Android (APK เซ็นด้วย release key), เขียน `latest.json` ที่เซ็นแล้ว แล้วสร้าง GitHub release `v1.1.0` พร้อมไฟล์ทั้งหมด
+3. workflow **Release** (`.github/workflows/release.yml`) จะทำ package Linux ก่อนบน Ubuntu 24.04 runner ด้วย `scripts/package-linux.sh` (AppImage, `.deb`, `.rpm` และ `.tar.gz` สำหรับ updater) แล้วรัน `scripts/release.ps1 -Linux <โฟลเดอร์นั้น>` บน Windows runner: type check + เทสต์, ทำ package Windows (zip สำหรับ updater + installer `-setup.exe`) และ Android (APK เซ็นด้วย release key), เขียน `latest.json` ที่เซ็นแล้ว (รวม Windows และ Linux) แล้วสร้าง GitHub release `v1.1.0` พร้อมไฟล์ทั้งหมด
 4. แอปที่ติดตั้งไว้จะเห็นเวอร์ชันใหม่ตอนเปิดแอปครั้งถัดไป (หรือภายใน 6 ชั่วโมงถ้าเปิดค้างไว้)
 
 workflow จะ fail ถ้า tag ไม่ตรงกับ `version` ใน `nsh.json` หรือยังไม่ได้ตั้ง secrets
 
 ออก release จากเครื่องตัวเองก็ได้ (ใช้ key ใน `~/.kanso-keys`): `./scripts/release.ps1 -Publish`
+
+package Linux ต้องทำบน Linux (GTK 4.14+ เช่น Ubuntu 24.04 ติดตั้ง `libgtk-4-dev`, `libwebkitgtk-6.0-dev`, `pkg-config`, `rpm`, [appimagetool](https://github.com/AppImage/appimagetool/releases), Rust และ nsh) หรือใน container: รัน `bash scripts/package-linux.sh <โฟลเดอร์>` แล้วส่งโฟลเดอร์นั้นให้ `./scripts/release.ps1 -Linux <โฟลเดอร์> -Publish` ถ้าไม่ใส่ `-Linux` release จะมีแค่ Windows และ Android
 
 ถ้าสร้าง release จากเครื่องไปแล้ว ค่อย push tag ทีหลังก็ได้: workflow จะเห็นว่า release ของ tag นั้นมีอยู่แล้วและข้ามการ build (ไม่ fail แม้ยังไม่ได้ตั้ง secrets) ส่วน `gh release create` ใน `release.ps1` จะสร้าง tag บน GitHub ให้เองที่ `main` ล่าสุด
 

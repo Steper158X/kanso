@@ -1,5 +1,7 @@
 # Builds a signed release when a version tag (v1.2.3) is pushed and publishes
 # it as a GitHub release: what installed apps' updater reads (latest.json).
+# Linux (AppImage, .deb, .rpm) is packaged on an Ubuntu runner first; the
+# Windows job adds it to the release with the Windows and Android packages.
 # A tag with a suffix (v1.2.3-beta.1), or the "prerelease" input of a manual
 # run, publishes a pre-release instead. If the tag's release already exists
 # (published from a computer with scripts/release.ps1), the build is skipped.
@@ -75,8 +77,56 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-  release:
+  linux:
     needs: plan
+    if: needs.plan.outputs.exists != 'true'
+    # GTK 4.14+: Ubuntu 24.04. The packages run on that or newer distributions.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libwebkitgtk-6.0-dev rpm file desktop-file-utils appstream
+          # nsh makes the AppImage with appimagetool, itself an AppImage: run it
+          # extracted, as the runner has no FUSE.
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$HOME/.local/bin/appimagetool"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/kanso-native
+
+      - name: Install nsh
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: Package Linux
+        run: bash ./scripts/package-linux.sh "$RUNNER_TEMP/linux"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            ${{ runner.temp }}/linux/*.AppImage
+            ${{ runner.temp }}/linux/*.deb
+            ${{ runner.temp }}/linux/*.rpm
+            ${{ runner.temp }}/linux/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [plan, linux]
     if: needs.plan.outputs.exists != 'true'
     runs-on: windows-latest
     timeout-minutes: 90
@@ -141,6 +191,11 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $keys "kanso-release.jks"), [Convert]::FromBase64String(($env:KEYSTORE -replace '\s', '')))
           [IO.File]::WriteAllText((Join-Path $keys "secrets.env"), "NSH_KEYSTORE_PASSWORD=$($env:KEYSTORE_PASSWORD.Trim())")
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: ${{ runner.temp }}/linux
+
       - name: Release notes
         env:
           NOTES_INPUT: ${{ inputs.notes }}
@@ -165,7 +220,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           TITLE: ${{ inputs.title }}
-        run: ./scripts/release.ps1 -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys") -Notes (Join-Path $env:RUNNER_TEMP "notes.md") -Publish -Prerelease:($env:PRERELEASE -eq "true") -Title "$env:TITLE"
+        run: ./scripts/release.ps1 -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys") -Notes (Join-Path $env:RUNNER_TEMP "notes.md") -Linux (Join-Path $env:RUNNER_TEMP "linux") -Publish -Prerelease:($env:PRERELEASE -eq "true") -Title "$env:TITLE"
 
       - name: Remove the signing keys
         if: always()

@@ -13,11 +13,11 @@
 <p align="center">
   <strong>เพลงของคุณ บนเซิร์ฟเวอร์ของคุณ</strong><br />
   แอปฟังเพลงตัวเบาที่เป็นส่วนตัว สำหรับ Navidrome และเซิร์ฟเวอร์ที่รองรับ Subsonic
-  ใช้ได้ทั้งบน Windows และ Android
+  ใช้ได้ทั้งบน Windows, Linux และ Android
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-0078d4?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0078d4?style=flat-square" />
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-22c55e?style=flat-square" /></a>
 </p>
 
@@ -148,7 +148,8 @@ Kanso เชื่อมต่อกับเซิร์ฟเวอร์เ�
 
 1. ดาวน์โหลด Kanso สำหรับอุปกรณ์ของคุณจาก
    [**หน้า Releases**](https://github.com/Steper158X/kanso/releases)
-   เลือกตัวติดตั้งสำหรับ **Windows** หรือไฟล์ `.apk` สำหรับ **Android** (8.0 ขึ้นไป)
+   เลือกตัวติดตั้งสำหรับ **Windows**, ไฟล์ `.AppImage`, `.deb` (Debian, Ubuntu) หรือ `.rpm` (Fedora, openSUSE)
+   สำหรับ **Linux** หรือไฟล์ `.apk` สำหรับ **Android** (8.0 ขึ้นไป)
 2. ติดตั้งแล้วเปิดแอป
 3. กรอกที่อยู่เซิร์ฟเวอร์ ชื่อผู้ใช้ และรหัสผ่าน แล้วกด **เชื่อมต่อ**
 

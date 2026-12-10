@@ -13,11 +13,11 @@
 <p align="center">
   <strong>Your music, your server.</strong><br />
   A lightweight, private player for Navidrome and Subsonic-compatible servers,
-  on Windows and Android.
+  on Windows, Linux and Android.
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-0078d4?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0078d4?style=flat-square" />
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-22c55e?style=flat-square" /></a>
 </p>
 
@@ -167,7 +167,9 @@ and your server.
 
 1. Download Kanso for your device from the
    [**Releases page**](https://github.com/Steper158X/kanso/releases):
-   the installer for **Windows**, or the `.apk` for **Android** (8.0 or later).
+   the installer for **Windows**; the `.AppImage`, `.deb` (Debian, Ubuntu) or
+   `.rpm` (Fedora, openSUSE) for **Linux**; or the `.apk` for **Android** (8.0
+   or later).
 2. Install and open it.
 3. Enter your server's address, your username and your password, then press
    **Connect**.
