@@ -69,7 +69,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-block-start: var(--header-height, 0px); }
 body { margin: 0; font: 500 1rem/1.65 var(--font); background: var(--bg); color: var(--ink); }
 ::selection { color: var(--accent-ink); background: var(--accent-fill); }
 h1, h2, h3, p, figure { margin: 0; }
@@ -93,7 +93,15 @@ section[id] { scroll-margin-top: 0.6rem; }
 }
 .skip-link:focus { transform: none; }
 
-.site-header { border-bottom: 1px solid var(--line); }
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  background: color-mix(in oklch, var(--bg) 93%, transparent);
+  backdrop-filter: blur(14px);
+}
 .masthead {
   min-height: 76px;
   display: grid;

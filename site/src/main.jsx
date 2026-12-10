@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, MotionConfig, domAnimation, m, useSpring, useTransform } from 'framer-motion';
 import {
@@ -85,8 +85,22 @@ function Brand() {
 }
 
 function Header({ t, language, theme, changeLanguage, toggleTheme }) {
+  const headerRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const syncHeight = () => root.style.setProperty('--header-height', header.offsetHeight + 'px');
+    const observer = new ResizeObserver(syncHeight);
+    syncHeight();
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--header-height');
+    };
+  }, []);
+
   return (
-    <header className="site-header" id="top">
+    <header className="site-header" ref={headerRef}>
       <div className="shell masthead">
         <Brand />
         <nav className="site-nav" aria-label={t.navigation}>
