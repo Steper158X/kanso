@@ -22,7 +22,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Steper158X/kanso/releases"><strong>⬇️ ดาวน์โหลด Kanso</strong></a>
+  <a href="https://github.com/Steper158X/kanso/releases"><strong>⬇️ ดาวน์โหลด Kanso</strong></a> ·
+  <a href="https://steper158x.github.io/kanso/">เว็บไซต์</a>
 </p>
 
 <p align="center">

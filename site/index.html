@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="A lightweight, private music player for Navidrome and Subsonic. Available for Windows, Linux and Android." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Kanso — Your music. Your server." />
+    <meta property="og:description" content="A lightweight, private music player for Navidrome and Subsonic. Available for Windows, Linux and Android." />
+    <title>Kanso — Your music. Your server.</title>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const systemTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        const browserLanguage = /^th(?:-|$)/i.test(navigator.language) ? 'th' : 'en';
+        let theme, language;
+        try {
+          theme = localStorage.getItem('kanso.site.theme');
+          language = localStorage.getItem('kanso.site.language');
+        } catch {}
+        root.dataset.theme = theme === 'light' || theme === 'dark' ? theme : systemTheme;
+        root.lang = language === 'en' || language === 'th' ? language : browserLanguage;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p lang="en">Kanso is a private music player for Navidrome and Subsonic. <a href="https://github.com/Steper158X/kanso/releases">Download Kanso</a>.</p>
+      <p lang="th">Kanso คือแอปฟังเพลงส่วนตัวสำหรับ Navidrome และ Subsonic <a href="https://github.com/Steper158X/kanso/releases">ดาวน์โหลด Kanso</a></p>
+    </noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
