@@ -230,7 +230,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
     try {
       const response = await http(client.downloadUrl(job.song.id, { format, maxBitRate: downloadBitRate() }), { signal });
       reader = response.body?.getReader();
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new DownloadHttpError(response.status);
       signal.throwIfAborted();
       await fs.mkdir(dir, { recursive: true });
       signal.throwIfAborted();
@@ -248,6 +248,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
         }
       }
       readAll = true;
+      if (size === 0) throw new Error("empty download");
       signal.throwIfAborted();
       // Cancellation ends at the commit point. Once rename starts, the file belongs to the index.
       transfer.publishing = true;

@@ -90,7 +90,8 @@ test("a failed download can be retried, a queued one cancelled", async () => {
   const { downloads } = await setup(failing);
   downloads.download([song("bad")]);
   await settle();
-  expect(downloads.status(song("bad"))?.state).toBe("error");
+  const failed = downloads.status(song("bad"));
+  expect(failed?.state === "error" && failed.job.error).toBe("HTTP 500");
   failing.clear();
   downloads.retry([song("bad")]);
   await settle();
@@ -127,7 +128,7 @@ test("streams a track over 8 MiB with its bytes unchanged and publishes it only 
   expect(temporary.size).toBe(0);
 });
 
-test("aborting a pending read removes the partial transfer and lets the same song retry", async () => {
+test("aborting a pending read removes the partial transfer and lets the same song retry; an empty body fails", async () => {
   let cancelled = false;
   const response = new Response(new ReadableStream<Uint8Array>({
     start: (controller) => controller.enqueue(new Uint8Array([42])),
@@ -146,8 +147,9 @@ test("aborting a pending read removes the partial transfer and lets the same son
   expect(downloads.status(song("abort"))).toBeNull();
   downloads.retry([song("abort")]);
   await settle();
-  const result = downloads.status(song("abort"));
-  expect(result?.state === "done" && result.entry.size).toBe(0);
+  expect(downloads.status(song("abort"))?.state).toBe("error");
+  expect(temporary.size).toBe(0);
+  expect(files.size).toBe(0);
 });
 
 test("transfer failure discards partial bytes without exposing credentials", async () => {
