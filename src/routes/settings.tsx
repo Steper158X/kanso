@@ -151,11 +151,11 @@ function Choice<T extends string | number>(props: {
       offset={4}
       popupClass="min-w-48 rounded-(--radius) border border-border bg-popover p-1 shadow-lg"
       listClass="gap-0.5"
-      itemClass="group cursor-pointer rounded-md px-3 py-2.5 focus:bg-accent selected:bg-red-500/15"
+      itemClass="group cursor-pointer rounded-md px-3 py-2.5 focus:bg-accent selected:bg-primary/15"
       renderItem={(item) => (
         <Text
           testID={props.testID ? `${props.testID}-option-${item.value}` : undefined}
-          class="line-clamp-1 text-sm text-popover-foreground group-selected:text-red-700 dark:group-selected:text-red-300"
+          class="line-clamp-1 text-sm text-popover-foreground group-selected:text-primary group-selected:font-medium"
         >
           {item.title}
         </Text>
