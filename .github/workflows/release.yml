@@ -208,7 +208,7 @@ jobs:
           $message = $env:NOTES_INPUT
           if (-not "$message".Trim() -and $ref -eq $tag -and (git cat-file -t $tag) -eq "tag") { $message = git tag -l --format='%(contents)' $tag }
           if (-not "$message".Trim()) {
-            $previous = git describe --tags --abbrev=0 "$ref^" 2>$null
+            $previous = git describe --tags --abbrev=0 --match "v*" "$ref^" 2>$null
             $range = if ($previous) { "$previous..$ref" } else { $ref }
             $message = git log --no-merges --format='- %s' $range
           }

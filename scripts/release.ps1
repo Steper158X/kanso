@@ -17,8 +17,10 @@
   Before each release, raise "version" (semver) and "build" in nsh.json.
 
   -Prerelease publishes a GitHub pre-release (also implied by a version with a
-  suffix, such as 0.0.2-beta.1). The updater reads releases/latest, which skips
-  pre-releases: installed apps are not offered them (see docs/RELEASING.md).
+  suffix, such as 0.0.2-beta.1). The updater's default source reads
+  releases/latest, which skips pre-releases. Apps on the "prerelease" channel
+  (Settings -> Updates) read the copy of the newest manifest that -Publish keeps
+  on the prerelease-channel release instead (see docs/RELEASING.md).
 
 .EXAMPLE
   ./scripts/release.ps1                 # build into .nsh/release/<version>
@@ -45,6 +47,43 @@ function Invoke-Step([string]$name, [scriptblock]$block) {
   Write-Host "==> $name" -ForegroundColor Cyan
   & $block
   if ($LASTEXITCODE -ne 0) { throw "$name failed (exit $LASTEXITCODE)" }
+}
+
+# Semantic version order: 1 when $a is newer, -1 when older, 0 when the same
+# (0.0.2-beta.1 < 0.0.2-beta.2 < 0.0.2-rc.1 < 0.0.2). Windows PowerShell has
+# no [semver].
+function Compare-SemVer([string]$a, [string]$b) {
+  $coreA, $preA = ($a -split '\+')[0] -split '-', 2
+  $coreB, $preB = ($b -split '\+')[0] -split '-', 2
+  $numA = @($coreA -split '\.' | ForEach-Object { [long]$_ })
+  $numB = @($coreB -split '\.' | ForEach-Object { [long]$_ })
+  for ($i = 0; $i -lt 3; $i++) {
+    if ($numA[$i] -ne $numB[$i]) { return [Math]::Sign($numA[$i] - $numB[$i]) }
+  }
+  if (-not $preA -and -not $preB) { return 0 }
+  if (-not $preA) { return 1 }
+  if (-not $preB) { return -1 }
+  $idsA = $preA -split '\.'
+  $idsB = $preB -split '\.'
+  for ($i = 0; $i -lt [Math]::Min($idsA.Count, $idsB.Count); $i++) {
+    $x = $idsA[$i]; $y = $idsB[$i]
+    $xNum = $x -match '^\d+$'; $yNum = $y -match '^\d+$'
+    if ($xNum -and $yNum) { $d = [Math]::Sign([long]$x - [long]$y) }
+    elseif ($xNum) { $d = -1 }
+    elseif ($yNum) { $d = 1 }
+    else { $d = [Math]::Sign([string]::CompareOrdinal($x, $y)) }
+    if ($d -ne 0) { return $d }
+  }
+  return [Math]::Sign($idsA.Count - $idsB.Count)
+}
+
+# gh's output, or $null when it fails (a missing release, say). Windows
+# PowerShell turns a native command's stderr into errors that "Stop" throws.
+function Invoke-GhQuiet {
+  $ErrorActionPreference = "Continue"
+  $output = & gh @args 2>$null
+  if ($LASTEXITCODE -ne 0) { $global:LASTEXITCODE = 0; return $null }
+  $output
 }
 
 foreach ($file in "update.secret", "kanso-release.jks", "secrets.env") {
@@ -124,4 +163,36 @@ if ($Publish) {
   # A missing tag is created on the commit that was built, not on main's tip.
   $commit = git rev-parse HEAD
   Invoke-Step "GitHub release" { gh release create $tag @assets --repo $repo --target $commit --title $Title @notesArgs }
+
+  # The "prerelease" update channel (nsh.json updater.channels) reads
+  # latest.json from the prerelease-channel release: a copy of the newest
+  # release's manifest, full release or pre-release. Its archives' URLs point
+  # at their own release (--base-url), so only the manifest moves. That release
+  # is a pre-release itself, so GitHub never makes it releases/latest.
+  $channelTag = "prerelease-channel"
+  $feed = Invoke-GhQuiet release view $channelTag --repo $repo --json assets --jq '.assets[].name'
+  $feedVersion = $null
+  if ($null -eq $feed) {
+    Invoke-Step "create the $channelTag release" {
+      gh release create $channelTag --repo $repo --target $commit --prerelease --title "Pre-release update channel" `
+        --notes "Not a release to download: Kanso's updater reads latest.json here for apps on the pre-release channel. Each release copies its manifest here when it is the newest version."
+    }
+    $feed = @()
+  } else {
+    $feedManifest = Invoke-GhQuiet release download $channelTag --repo $repo --pattern latest.json --output -
+    if ($feedManifest) { $feedVersion = (($feedManifest -join "`n") | ConvertFrom-Json).version }
+  }
+  if ($feedVersion -and (Compare-SemVer $version $feedVersion) -lt 0) {
+    Write-Host "The $channelTag channel stays on $feedVersion, newer than $version." -ForegroundColor Yellow
+  } else {
+    $channelAssets = @(Join-Path $out "latest.json")
+    if (Test-Path (Join-Path $out "latest.json.sig")) { $channelAssets += Join-Path $out "latest.json.sig" }
+    $channelAssets += @(Get-ChildItem $out -File -Filter "notes*.md" | ForEach-Object FullName)
+    Invoke-Step "update the $channelTag channel to $version" { gh release upload $channelTag @channelAssets --repo $repo --clobber }
+    # Notes in a language this release has none in would otherwise stay.
+    $names = @($channelAssets | ForEach-Object { Split-Path -Leaf $_ })
+    foreach ($stale in @($feed | Where-Object { $_ -like "notes*.md" -and $names -notcontains $_ })) {
+      Invoke-Step "remove the stale $stale" { gh release delete-asset $channelTag $stale --repo $repo --yes }
+    }
+  }
 }

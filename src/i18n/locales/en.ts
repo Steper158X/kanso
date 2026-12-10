@@ -589,6 +589,11 @@ export const en = {
   "settings.autoUpdate": "Check for updates automatically",
   "settings.autoUpdateHint":
     "Look for a new Kanso release a few seconds after startup.",
+  "settings.updateChannel": "Update channel",
+  "settings.updateChannelHint":
+    "Pre-releases get new features first but may have bugs. Switching back to full releases waits for the next full release rather than going back a version.",
+  "settings.updateChannel.stable": "Full releases",
+  "settings.updateChannel.prerelease": "Pre-releases",
   "settings.checkUpdate": "Check for updates",
   "settings.checkingUpdate": "Checking for updates…",
   "settings.updateUpToDate": "You are on the latest version.",

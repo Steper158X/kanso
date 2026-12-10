@@ -35,6 +35,9 @@
   },
   "updater": {
     "github": "Steper158X/kanso",
+    "channels": {
+      "prerelease": "https://github.com/Steper158X/kanso/releases/download/prerelease-channel/latest.json"
+    },
     "publicKey": "+61j0hPktXh9qEYt5u4ZYBP0jZVJJwP+VSJFA/VYB84="
   }
 }

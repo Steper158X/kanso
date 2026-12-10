@@ -592,6 +592,11 @@ export const fr: PartialMessages = {
   "settings.autoUpdate": "Rechercher automatiquement les mises à jour",
   "settings.autoUpdateHint":
     "Recherche une nouvelle version de Kanso quelques secondes après le démarrage.",
+  "settings.updateChannel": "Canal de mise à jour",
+  "settings.updateChannelHint":
+    "Les préversions reçoivent les nouveautés en premier mais peuvent contenir des bogues. En revenant aux versions finales, l'app attend la prochaine version finale sans revenir en arrière.",
+  "settings.updateChannel.stable": "Versions finales",
+  "settings.updateChannel.prerelease": "Préversions",
   "settings.checkUpdate": "Rechercher des mises à jour",
   "settings.checkingUpdate": "Recherche de mises à jour…",
   "settings.updateUpToDate": "Vous avez la dernière version.",

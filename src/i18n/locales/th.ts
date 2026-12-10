@@ -586,6 +586,11 @@ export const th: Record<MessageKey, string> = {
   "settings.autoUpdate": "ตรวจหาอัปเดตอัตโนมัติ",
   "settings.autoUpdateHint":
     "ตรวจหาเวอร์ชันใหม่ของ Kanso ไม่กี่วินาทีหลังเปิดแอป",
+  "settings.updateChannel": "ช่องทางอัปเดต",
+  "settings.updateChannelHint":
+    "รุ่นทดสอบได้ฟีเจอร์ใหม่ก่อน แต่อาจมีบั๊ก ถ้าเปลี่ยนกลับเป็นรุ่นเต็ม แอปจะรอรุ่นเต็มตัวถัดไป ไม่ย้อนเวอร์ชัน",
+  "settings.updateChannel.stable": "รุ่นเต็ม",
+  "settings.updateChannel.prerelease": "รุ่นทดสอบ",
   "settings.checkUpdate": "ตรวจหาอัปเดต",
   "settings.checkingUpdate": "กำลังตรวจหาอัปเดต…",
   "settings.updateUpToDate": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",

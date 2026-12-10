@@ -78,8 +78,11 @@ package Linux ต้องทำบน Linux (GTK 4.14+ เช่น Ubuntu 24.0
   อย่า push tag เดียวกันก่อนสั่ง run แบบนี้ เพราะการ push tag จะเริ่ม run อีกตัวที่ออกเป็น release ปกติ
 - เวอร์ชันที่มี suffix (`-beta.1`, `-rc.1` ฯลฯ) จะถูกทำเป็น pre-release อัตโนมัติทั้งใน workflow และ `release.ps1`
 
-**updater กับ pre-release:** updater ของ nsh อ่าน `https://github.com/Steper158X/kanso/releases/latest/download/latest.json` และ GitHub นับ "latest" เฉพาะ release ปกติ (ไม่นับ pre-release และ draft) ดังนั้น
+**updater กับ pre-release:** ผู้ใช้เลือกได้ที่ Settings → Updates → "ช่องทางอัปเดต"
 
-- pre-release **จะไม่ถูกเสนอให้แอปที่ติดตั้งไว้** ทั้งผู้ใช้เวอร์ชันปกติและผู้ใช้ beta ผู้ทดสอบต้องดาวน์โหลดจากหน้า release เอง
-- ตอนที่มีแต่ pre-release (เช่น `v0.0.1`) แอปจะเช็คแล้วไม่เจออะไร (เงียบ ๆ ไม่ขึ้น error) จนกว่าจะออก release ปกติตัวแรก
-- พอออก release ปกติที่เวอร์ชันสูงกว่า แอป beta ที่ติดตั้งไว้จะได้รับอัปเดตตามปกติ
+- **รุ่นเต็ม** (ค่าเริ่มต้น): อ่าน `https://github.com/Steper158X/kanso/releases/latest/download/latest.json` ซึ่ง GitHub นับ "latest" เฉพาะ release ปกติ (ไม่นับ pre-release และ draft) จึงไม่ถูกเสนอ pre-release และตอนที่ยังมีแต่ pre-release จะเช็คแล้วไม่เจออะไร (เงียบ ๆ ไม่ขึ้น error)
+- **รุ่นทดสอบ**: อ่าน channel `prerelease` ใน `nsh.json` (`updater.channels`) คือ `releases/download/prerelease-channel/latest.json` ทุกครั้งที่ `release.ps1 -Publish` (ทั้งจากเครื่องและจาก workflow) ออก release ไม่ว่าจะเป็น pre-release หรือ release ปกติ จะ copy `latest.json`, `latest.json.sig` และ `notes*.md` ของ release นั้นไปไว้ที่ release `prerelease-channel` ถ้าเวอร์ชันใหม่กว่าที่อยู่ในนั้น (เช่นออก hotfix `0.0.2` ทีหลัง `0.0.3-beta.1` จะไม่ทับ) ไฟล์ archive ยังอยู่ใน release ของตัวเอง เพราะ manifest ชี้ URL เต็ม (`--base-url`)
+- release `prerelease-channel` ถูกสร้างเองตอน publish ครั้งแรก เป็น pre-release จึงไม่มีวันกลายเป็น "latest" **ห้ามลบ และห้ามเปลี่ยนเป็น release ปกติ** ไม่งั้นแอปช่องรุ่นเต็มจะไปอ่าน manifest ในนั้นแทน
+- เวอร์ชันเทียบแบบ semver: `0.0.2-beta.1` < `0.0.2-beta.2` < `0.0.2-rc.1` < `0.0.2` ผู้ใช้รุ่นทดสอบจะได้ `0.0.2` ตัวเต็มต่อจาก beta ของมัน ส่วนคนที่เปลี่ยนกลับเป็นรุ่นเต็มจะไม่ถูกย้อนเวอร์ชัน แต่จะรอ release ปกติตัวถัดไปที่สูงกว่า
+- อย่าใช้เวอร์ชันซ้ำกับ pre-release แล้วค่อยออกเป็นตัวเต็ม (เช่น beta ชื่อ `0.0.1` แล้วตัวเต็มก็ `0.0.1`) แอปที่ติดเวอร์ชันนั้นอยู่แล้วจะไม่เห็นว่ามีอัปเดต ให้ใช้ suffix (`0.0.2-beta.1`) กับ pre-release เสมอ
+- แอปที่ติดตั้งก่อนมีตัวเลือกนี้ (เช่น `v0.0.1`) ไม่รู้จัก channel ต้องติดตั้งเวอร์ชันที่มีตัวเลือกนี้เองหนึ่งครั้ง (หรือรอ release ปกติตัวแรกมาทาง `releases/latest`)

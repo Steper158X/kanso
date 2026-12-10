@@ -1,6 +1,6 @@
 import { DiscordPresence, Folders, type DriveSpace } from "kanso-native";
 import { formatBytes } from "../lib/format";
-import { appVersion, checkForUpdates } from "../lib/updates";
+import { appVersion, checkForUpdates, checkForUpdatesQuietly } from "../lib/updates";
 import { effect, horizontalSizeClass, platform, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
@@ -40,6 +40,7 @@ import {
   scrobble,
   discordPresence,
   autoUpdate,
+  updateChannel,
   downloadDir,
   coverCacheEnabled,
   coverCacheMaxDays,
@@ -57,6 +58,7 @@ import {
   type StreamFormat,
   type Theme,
   type UiStyle,
+  type UpdateChannel,
 } from "../state/settings";
 import { closeSettings, openSettings, settingsOpen, settingsSection, type SettingsSection } from "../state/settings-dialog";
 import { toast } from "../state/toasts";
@@ -913,6 +915,21 @@ function AboutGroup() {
             checked={autoUpdate()}
             accessibilityLabel={t("settings.autoUpdate")}
             onChange={(checked) => autoUpdate.set(checked)}
+          />
+        </Row>
+        <Row label={t("settings.updateChannel")} hint={t("settings.updateChannelHint")}>
+          <Choice<UpdateChannel>
+            testID="settings-update-channel"
+            label={t("settings.updateChannel")}
+            value={updateChannel()}
+            options={(["stable", "prerelease"] as const).map((value) => ({
+              value,
+              label: t(`settings.updateChannel.${value}`),
+            }))}
+            onChange={(value) => {
+              updateChannel.set(value);
+              checkForUpdatesQuietly();
+            }}
           />
         </Row>
         <Row label={t("settings.checkUpdate")}>

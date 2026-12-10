@@ -592,6 +592,11 @@ export const pt: PartialMessages = {
   "settings.autoUpdate": "Verificar atualizações automaticamente",
   "settings.autoUpdateHint":
     "Procura uma nova versão do Kanso alguns segundos após iniciar.",
+  "settings.updateChannel": "Canal de atualizações",
+  "settings.updateChannelHint":
+    "As versões de pré-lançamento recebem novidades primeiro, mas podem ter erros. Ao voltar às versões finais, o app espera a próxima versão final em vez de voltar uma versão.",
+  "settings.updateChannel.stable": "Versões finais",
+  "settings.updateChannel.prerelease": "Pré-lançamentos",
   "settings.checkUpdate": "Verificar atualizações",
   "settings.checkingUpdate": "Verificando atualizações…",
   "settings.updateUpToDate": "Você está na versão mais recente.",

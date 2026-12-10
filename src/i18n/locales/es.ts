@@ -592,6 +592,11 @@ export const es: PartialMessages = {
   "settings.autoUpdate": "Buscar actualizaciones automáticamente",
   "settings.autoUpdateHint":
     "Busca una nueva versión de Kanso unos segundos después de iniciar.",
+  "settings.updateChannel": "Canal de actualizaciones",
+  "settings.updateChannelHint":
+    "Las versiones preliminares traen novedades antes, pero pueden tener errores. Al volver a las versiones estables se espera a la siguiente, sin volver a una versión anterior.",
+  "settings.updateChannel.stable": "Versiones estables",
+  "settings.updateChannel.prerelease": "Versiones preliminares",
   "settings.checkUpdate": "Buscar actualizaciones",
   "settings.checkingUpdate": "Buscando actualizaciones…",
   "settings.updateUpToDate": "Tienes la última versión.",

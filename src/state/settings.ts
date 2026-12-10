@@ -46,6 +46,8 @@ export type UiStyle = "standard" | "glass";
 export type LyricsBlur = "off" | "soft" | "strong";
 /** How the albums page loads more: numbered pages, or appending on scroll. */
 export type AlbumPaging = "pages" | "scroll";
+/** Which releases the updater offers: full releases only, or pre-releases too. */
+export type UpdateChannel = "stable" | "prerelease";
 /** Folder layout for downloaded files, inside the download folder. */
 export type DownloadLayout = "artist-album" | "album" | "flat";
 
@@ -153,6 +155,7 @@ export const glassBrightness = setting("glassBrightness", DEFAULT_GLASS_BRIGHTNE
 export const glassBrightnessLight = setting("glassBrightnessLight", DEFAULT_GLASS_BRIGHTNESS_LIGHT, clamped(0, 100));
 export const glassBlur = setting("glassBlur", DEFAULT_GLASS_BLUR, clamped(0, MAX_GLASS_BLUR));
 export const autoUpdate = setting("autoUpdate", true, optOut);
+export const updateChannel = setting<UpdateChannel>("updateChannel", "stable", oneOf(["stable", "prerelease"] as const));
 /** Show a small reading line (romaji, pinyin, …) under each lyric line. */
 export const phoneticLyrics = setting("phoneticLyrics", false, optIn);
 export const lyricsBlur = setting<LyricsBlur>("lyricsBlur", "soft", oneOf(["off", "soft", "strong"] as const));
