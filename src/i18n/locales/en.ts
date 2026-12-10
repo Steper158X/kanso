@@ -396,6 +396,7 @@ export const en = {
   "settings.accent.orange": "Orange",
   "settings.accent.red": "Red",
   "settings.accent.pink": "Pink",
+  "settings.accent.mono": "Black & white",
   "settings.font.system": "System default",
   "settings.playerLayout": "Player layout",
   "settings.playerLayoutHint": "Pin the player bar to the bottom or float it.",

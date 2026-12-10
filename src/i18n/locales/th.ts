@@ -396,6 +396,7 @@ export const th: Record<MessageKey, string> = {
   "settings.accent.orange": "ส้ม",
   "settings.accent.red": "แดง",
   "settings.accent.pink": "ชมพู",
+  "settings.accent.mono": "ขาว-ดำ",
   "settings.font.system": "ค่าเริ่มต้นของระบบ",
   "settings.playerLayout": "รูปแบบแถบเล่นเพลง",
   "settings.playerLayoutHint": "ติดแถบเล่นเพลงไว้ขอบล่าง หรือให้ลอย",

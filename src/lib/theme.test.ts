@@ -21,3 +21,10 @@ test("uses translucent surface tokens in Liquid Glass style", () => {
   expect(glass.cssVars.light?.border).not.toBe(standard.cssVars.light?.border);
   expect(glass.cssVars.dark?.["sidebar-accent"]).toBe(glass.cssVars.dark?.accent);
 });
+
+test("mono accent turns the primary black in light mode and white in dark mode", () => {
+  const theme = buildTheme(286, null, "standard", true);
+  expect(theme.cssVars.light?.primary).toBe("oklch(0.16 0.006 286)");
+  expect(theme.cssVars.dark?.primary).toBe("oklch(0.97 0.002 286)");
+  expect(theme.cssVars.dark?.["sidebar-primary"]).toBe(theme.cssVars.dark?.primary);
+});

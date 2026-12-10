@@ -398,6 +398,7 @@ export const es: PartialMessages = {
   "settings.accent.orange": "Naranja",
   "settings.accent.red": "Rojo",
   "settings.accent.pink": "Rosa",
+  "settings.accent.mono": "Blanco y negro",
   "settings.font.system": "Predeterminada del sistema",
   "settings.playerLayout": "Diseño del reproductor",
   "settings.playerLayoutHint": "Fija la barra del reproductor abajo o déjala flotante.",

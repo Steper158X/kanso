@@ -1,6 +1,7 @@
 import { colorScheme, platform, type BoxShadowLayer, type ViewStyle } from "nsh";
 import {
   ACCENT_HUES,
+  isMonoAccent,
   accent,
   glassBlur,
   glassBrightness,
@@ -66,6 +67,8 @@ export function glassCanvasStyle(): ViewStyle | undefined {
   const hueB = (hue + 70) % 360;
   const hueC = (hue - 60 + 360) % 360;
   const dark = isDark();
+  /** Chroma scale: the mono accent glows in plain gray. */
+  const c = isMonoAccent() ? 0 : 1;
 
   let glowA: string;
   let glowB: string;
@@ -78,13 +81,13 @@ export function glassCanvasStyle(): ViewStyle | undefined {
     const lC = (0.18 + 0.2 * level).toFixed(3);
     const aA = Math.round(level * 100);
     const aBC = Math.round(level * 67);
-    glowA = `oklch(${lA} 0.1 ${hue} / ${aA}%)`;
-    glowB = `oklch(${lB} 0.08 ${hueB} / ${aBC}%)`;
-    glowC = `oklch(${lC} 0.07 ${hueC} / ${aBC}%)`;
+    glowA = `oklch(${lA} ${0.1 * c} ${hue} / ${aA}%)`;
+    glowB = `oklch(${lB} ${0.08 * c} ${hueB} / ${aBC}%)`;
+    glowC = `oklch(${lC} ${0.07 * c} ${hueC} / ${aBC}%)`;
   } else {
-    glowA = `oklch(0.8 0.14 ${hue} / 55%)`;
-    glowB = `oklch(0.82 0.12 ${hueB} / 45%)`;
-    glowC = `oklch(0.8 0.12 ${hueC} / 40%)`;
+    glowA = `oklch(0.8 ${0.14 * c} ${hue} / 55%)`;
+    glowB = `oklch(0.82 ${0.12 * c} ${hueB} / 45%)`;
+    glowC = `oklch(0.8 ${0.12 * c} ${hueC} / 40%)`;
   }
 
   return {
@@ -185,7 +188,13 @@ export function glassPrimaryButtonStyle(): ViewStyle | undefined {
   const hue = ACCENT_HUES[accent()];
   const dark = isDark();
   return {
-    backgroundColor: dark ? `oklch(0.7 0.17 ${hue} / 78%)` : `oklch(0.55 0.22 ${hue} / 82%)`,
+    backgroundColor: isMonoAccent()
+      ? dark
+        ? "oklch(0.97 0.002 286 / 82%)"
+        : "oklch(0.16 0.006 286 / 82%)"
+      : dark
+        ? `oklch(0.7 0.17 ${hue} / 78%)`
+        : `oklch(0.55 0.22 ${hue} / 82%)`,
     backdropFilter: platform.os === "linux" ? undefined : "blur(12px) saturate(180%)",
     glassEffect: "clear",
     boxShadow: [

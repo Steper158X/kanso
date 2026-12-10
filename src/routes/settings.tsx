@@ -478,7 +478,11 @@ function AppearanceGroup() {
                   selected={accent() === value()}
                   accessibilityLabel={t(`settings.accent.${value()}` as MessageKey)}
                   class={`size-8 rounded-full border-2 ${accent() === value() ? "border-foreground" : "border-transparent"}`}
-                  style={{ backgroundColor: `oklch(0.62 0.19 ${ACCENT_HUES[value()]})` }}
+                  style={
+                    value() === "mono"
+                      ? { backgroundImage: "linear-gradient(135deg, oklch(1 0 0) 50%, oklch(0.16 0.006 286) 50%)" }
+                      : { backgroundColor: `oklch(0.62 0.19 ${ACCENT_HUES[value()]})` }
+                  }
                   onPress={() => accent.set(value())}
                 />
               )}

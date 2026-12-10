@@ -6,7 +6,7 @@ import { Animate, enterFrom } from "../components/motion";
 import { ServerForm } from "../components/server-form";
 import { locale, LOCALE_OPTIONS, setLocale, t } from "../i18n";
 import { glassPanelStyle, isDark, isGlass, pageBgClass } from "../lib/glass";
-import { ACCENT_HUES, accent } from "../state/settings";
+import { ACCENT_HUES, accent, isMonoAccent } from "../state/settings";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
 
@@ -16,7 +16,8 @@ function Glow(props: {
 }) {
   const color = () => {
     const hue = (ACCENT_HUES[accent()] + props.hueShift + 360) % 360;
-    return isDark() ? `oklch(0.42 0.13 ${hue} / 55%)` : `oklch(0.84 0.12 ${hue} / 65%)`;
+    const c = isMonoAccent() ? 0 : 1;
+    return isDark() ? `oklch(0.42 ${0.13 * c} ${hue} / 55%)` : `oklch(0.84 ${0.12 * c} ${hue} / 65%)`;
   };
   return (
     <View

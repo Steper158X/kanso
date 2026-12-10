@@ -395,6 +395,7 @@ export const zh: PartialMessages = {
   "settings.accent.orange": "橙色",
   "settings.accent.red": "红色",
   "settings.accent.pink": "粉色",
+  "settings.accent.mono": "黑白",
   "settings.font.system": "系统默认",
   "settings.playerLayout": "播放器布局",
   "settings.playerLayoutHint": "将播放栏固定在底部或悬浮显示。",

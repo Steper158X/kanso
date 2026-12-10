@@ -21,9 +21,9 @@ export type StreamFormat = "raw" | "mp3" | "aac" | "opus" | "flac";
 export const FONTS = ["system", "sarabun", "inter", "prompt"] as const;
 export type Font = (typeof FONTS)[number];
 
-export type Accent = "purple" | "blue" | "teal" | "green" | "orange" | "red" | "pink";
+export type Accent = "purple" | "blue" | "teal" | "green" | "orange" | "red" | "pink" | "mono";
 
-/** OKLCH hue for each accent (StepUnder's `--brand-h`). */
+/** OKLCH hue for each accent (StepUnder's `--brand-h`). `mono` is colorless: black in light mode, white in dark mode. */
 export const ACCENT_HUES: Record<Accent, number> = {
   purple: 293,
   blue: 260,
@@ -32,7 +32,11 @@ export const ACCENT_HUES: Record<Accent, number> = {
   orange: 50,
   red: 25,
   pink: 350,
+  mono: 286,
 };
+
+/** Whether `value` (the current accent by default) is the colorless black-and-white one. */
+export const isMonoAccent = (value: Accent = accent()) => value === "mono";
 
 /** Player bar style: attached to the bottom edge, or a floating card. */
 export type PlayerLayout = "docked" | "floating";
@@ -132,7 +136,7 @@ export const maxBitRate = setting("maxBitRate", 0, number);
 export const streamFormat = setting<StreamFormat>("streamFormat", "raw", oneOf(["raw", "mp3", "aac", "opus", "flac"] as const));
 let fontSans: string | null = null;
 let fontRequest = 0;
-const applyLook = () => setTheme(buildTheme(ACCENT_HUES[accent()], fontSans, uiStyle()));
+const applyLook = () => setTheme(buildTheme(ACCENT_HUES[accent()], fontSans, uiStyle(), isMonoAccent()));
 export const font = setting<Font>("font", "system", oneOf(FONTS), (value) => {
   const request = ++fontRequest;
   void loadFont(value).then((family) => {

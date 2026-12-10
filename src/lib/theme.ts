@@ -6,8 +6,14 @@ import type { Theme } from "nsh";
  * `fontSans` (a family list) is the app's default font, the system's without.
  * In `"glass"` style, surface-adjacent tokens (`accent`, `secondary`, `muted`,
  * `border`, `input`) become translucent so they layer cleanly over frosted glass.
+ * `mono` drops the hue: the primary turns black in light mode and white in dark mode.
  */
-export function buildTheme(hue: number, fontSans?: string | null, style: "standard" | "glass" = "standard"): Theme {
+export function buildTheme(
+  hue: number,
+  fontSans?: string | null,
+  style: "standard" | "glass" = "standard",
+  mono = false,
+): Theme {
   const glass = style === "glass";
   const light: Record<string, string> = {
     "background": "oklch(0.99 0.002 286)",
@@ -51,6 +57,14 @@ export function buildTheme(hue: number, fontSans?: string | null, style: "standa
     "input": glass ? "oklch(1 0 0 / 16%)" : "oklch(1 0 0 / 15%)",
     "ring": `oklch(0.62 0.16 ${hue})`,
   };
+  if (mono) {
+    light["primary"] = "oklch(0.16 0.006 286)";
+    light["primary-foreground"] = "oklch(0.985 0 0)";
+    light["ring"] = "oklch(0.55 0.01 286)";
+    dark["primary"] = "oklch(0.97 0.002 286)";
+    dark["primary-foreground"] = "oklch(0.16 0.006 286)";
+    dark["ring"] = "oklch(0.7 0.01 286)";
+  }
   for (const scheme of [light, dark]) {
     scheme["sidebar"] = scheme["card"];
     scheme["sidebar-foreground"] = scheme["card-foreground"];

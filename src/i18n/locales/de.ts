@@ -398,6 +398,7 @@ export const de: PartialMessages = {
   "settings.accent.orange": "Orange",
   "settings.accent.red": "Rot",
   "settings.accent.pink": "Pink",
+  "settings.accent.mono": "Schwarz-Weiß",
   "settings.font.system": "Systemstandard",
   "settings.playerLayout": "Player-Layout",
   "settings.playerLayoutHint": "Player-Leiste unten anheften oder schweben lassen.",

@@ -398,6 +398,7 @@ export const fr: PartialMessages = {
   "settings.accent.orange": "Orange",
   "settings.accent.red": "Rouge",
   "settings.accent.pink": "Rose",
+  "settings.accent.mono": "Noir et blanc",
   "settings.font.system": "Par défaut du système",
   "settings.playerLayout": "Disposition du lecteur",
   "settings.playerLayoutHint": "Ancrez la barre du lecteur en bas ou laissez-la flotter.",
