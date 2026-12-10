@@ -15,13 +15,14 @@
 
 ## ตั้งค่าครั้งแรก: GitHub secrets
 
-ไปที่ Settings → Secrets and variables → Actions → New repository secret แล้วเพิ่ม 3 ตัวนี้ (ใช้ไฟล์ใน `~/.kanso-keys` ชุดเดียวกับ `scripts/release.ps1`):
+ไปที่ Settings → Secrets and variables → Actions → New repository secret แล้วเพิ่ม 4 ตัวนี้ (ใช้ไฟล์ใน `~/.kanso-keys` ชุดเดียวกับ `scripts/release.ps1`):
 
 | Secret | ค่า |
 |---|---|
 | `KANSO_UPDATE_SECRET` | เนื้อหาไฟล์ `update.secret` (ใช้เซ็น `latest.json`) |
 | `KANSO_KEYSTORE_BASE64` | `kanso-release.jks` แปลงเป็น base64 |
 | `KANSO_KEYSTORE_PASSWORD` | รหัสผ่าน keystore (ค่า `NSH_KEYSTORE_PASSWORD` ใน `secrets.env`) |
+| `KANSO_FILES_KEY` | เนื้อหาไฟล์ `files.pem` (ใช้เซ็นไฟล์ `.sig` ข้างไฟล์ดาวน์โหลดแต่ละไฟล์) |
 
 ใช้ `gh` ตั้งจากเครื่องได้เลย (PowerShell) โดยไม่ต้องคัดลอกค่าเอง:
 
@@ -29,6 +30,7 @@
 $k = "$env:USERPROFILE\.kanso-keys"
 Get-Content "$k\update.secret" -Raw | gh secret set KANSO_UPDATE_SECRET
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$k\kanso-release.jks")) | gh secret set KANSO_KEYSTORE_BASE64
+Get-Content "$k\files.pem" -Raw | gh secret set KANSO_FILES_KEY
 ((Get-Content "$k\secrets.env") -match '^NSH_KEYSTORE_PASSWORD=' -replace '^NSH_KEYSTORE_PASSWORD=', '') | gh secret set KANSO_KEYSTORE_PASSWORD
 ```
 
@@ -41,6 +43,8 @@ nsh keygen "$env:USERPROFILE\.kanso-keys\update"     # ได้ update.secret +
 # เอาเนื้อหา update.pub ไปใส่ "updater.publicKey" ใน nsh.json
 keytool -genkeypair -keystore "$env:USERPROFILE\.kanso-keys\kanso-release.jks" -alias kanso -keyalg RSA -keysize 4096 -validity 10000
 # แล้วเขียน NSH_KEYSTORE_PASSWORD=<รหัส> ลงใน secrets.env
+openssl genpkey -algorithm ed25519 -out "$env:USERPROFILE\.kanso-keys\files.pem"
+openssl pkey -in "$env:USERPROFILE\.kanso-keys\files.pem" -pubout -out docs\kanso-files.pub.pem   # commit ไฟล์นี้
 ```
 
 (การเปลี่ยน `publicKey` ทำให้แอปเวอร์ชันเก่าไม่ยอมรับ release ใหม่ ต้องติดตั้งเวอร์ชันใหม่เองหนึ่งครั้ง)
@@ -65,6 +69,21 @@ workflow จะ fail ถ้า tag ไม่ตรงกับ `version` ใน 
 package Linux ต้องทำบน Linux (GTK 4.14+ เช่น Ubuntu 24.04 ติดตั้ง `libgtk-4-dev`, `libwebkitgtk-6.0-dev`, `pkg-config`, `rpm`, [appimagetool](https://github.com/AppImage/appimagetool/releases), Rust และ nsh) หรือใน container: รัน `bash scripts/package-linux.sh <โฟลเดอร์>` แล้วส่งโฟลเดอร์นั้นให้ `./scripts/release.ps1 -Linux <โฟลเดอร์> -Publish` ถ้าไม่ใส่ `-Linux` release จะมีแค่ Windows และ Android
 
 ถ้าสร้าง release จากเครื่องไปแล้ว ค่อย push tag ทีหลังก็ได้: workflow จะเห็นว่า release ของ tag นั้นมีอยู่แล้วและข้ามการ build (ไม่ fail แม้ยังไม่ได้ตั้ง secrets) ส่วน `gh release create` ใน `release.ps1` จะสร้าง tag บน GitHub ให้เองที่ `main` ล่าสุด
+
+## ไฟล์ `.sig` ข้างไฟล์ดาวน์โหลด
+
+ทุก release มี `<ไฟล์>.sig` ข้างไฟล์ดาวน์โหลดแต่ละไฟล์ (zip, `-setup.exe`, APK, AppImage, `.deb`, `.rpm`, `.tar.gz`) เป็นลายเซ็น Ed25519 แบบ raw 64 ไบต์ เซ็นด้วย `files.pem` (`release.ps1` ใช้ OpenSSL ที่อยู่ใน PATH หรือที่มากับ Git for Windows และตรวจลายเซ็นกับ public key ทันทีหลังเซ็น)
+
+- public key อยู่ใน repo ที่ [`docs/kanso-files.pub.pem`](kanso-files.pub.pem) ให้ผู้ใช้เอาจาก repo ไม่ใช่จากหน้า release
+- ผู้ใช้ตรวจไฟล์ที่ดาวน์โหลดได้ด้วย OpenSSL 3 (บน Windows ใช้ตัวที่มากับ Git ได้):
+
+  ```sh
+  openssl pkeyutl -verify -pubin -inkey kanso-files.pub.pem -rawin -in Kanso-setup.exe -sigfile Kanso-setup.exe.sig
+  ```
+
+  ผ่านจะขึ้น `Signature Verified Successfully`
+- updater ไม่ได้ใช้ไฟล์เหล่านี้ (ตรวจด้วย `latest.json.sig` และ SHA-256 ใน `latest.json` อยู่แล้ว) และไม่ได้ช่วยเรื่อง SmartScreen ซึ่งต้องใช้ Authenticode
+- ถ้า `files.pem` หาย สร้างคู่ใหม่แล้ว commit public key ใหม่ได้ ไม่กระทบแอปที่ติดตั้งไปแล้ว แต่ release เก่าจะตรวจกับ key ใหม่ไม่ผ่าน
 
 ## pre-release (beta)
 

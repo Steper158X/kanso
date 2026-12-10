@@ -14,6 +14,7 @@
 #   KANSO_UPDATE_SECRET       the contents of update.secret (signs latest.json)
 #   KANSO_KEYSTORE_BASE64     kanso-release.jks as base64 (the Android release key)
 #   KANSO_KEYSTORE_PASSWORD   the keystore's password
+#   KANSO_FILES_KEY           the contents of files.pem (a .sig beside each download)
 name: Release
 
 on:
@@ -150,8 +151,10 @@ jobs:
           UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
           KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
+          FILES_KEY: ${{ secrets.KANSO_FILES_KEY }}
         run: |
           $missing = @()
+          if (-not $env:FILES_KEY) { $missing += "KANSO_FILES_KEY" }
           if (-not $env:UPDATE_SECRET) { $missing += "KANSO_UPDATE_SECRET" }
           if (-not $env:KEYSTORE) { $missing += "KANSO_KEYSTORE_BASE64" }
           if (-not $env:KEYSTORE_PASSWORD) { $missing += "KANSO_KEYSTORE_PASSWORD" }
@@ -184,12 +187,14 @@ jobs:
           UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
           KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
+          FILES_KEY: ${{ secrets.KANSO_FILES_KEY }}
         run: |
           $keys = Join-Path $env:RUNNER_TEMP "kanso-keys"
           New-Item -ItemType Directory -Force $keys | Out-Null
           [IO.File]::WriteAllText((Join-Path $keys "update.secret"), $env:UPDATE_SECRET.Trim())
           [IO.File]::WriteAllBytes((Join-Path $keys "kanso-release.jks"), [Convert]::FromBase64String(($env:KEYSTORE -replace '\s', '')))
           [IO.File]::WriteAllText((Join-Path $keys "secrets.env"), "NSH_KEYSTORE_PASSWORD=$($env:KEYSTORE_PASSWORD.Trim())")
+          [IO.File]::WriteAllText((Join-Path $keys "files.pem"), $env:FILES_KEY.Trim() + "`n")
 
       - uses: actions/download-artifact@v4
         with:

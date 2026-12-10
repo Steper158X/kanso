@@ -11,6 +11,8 @@
     update.secret       signs latest.json; its update.pub is nsh.json's updater.publicKey
     kanso-release.jks   the Android release keystore (alias "kanso")
     secrets.env         NSH_KEYSTORE_PASSWORD=<the keystore's password>
+    files.pem           Ed25519 key that writes a <file>.sig beside each download;
+                        its public half is docs/kanso-files.pub.pem
   Losing update.secret or the keystore means installed apps can no longer
   update: back up that folder somewhere safe (a password manager, an offline drive).
 
@@ -77,6 +79,16 @@ function Compare-SemVer([string]$a, [string]$b) {
   return [Math]::Sign($idsA.Count - $idsB.Count)
 }
 
+# OpenSSL: on PATH (GitHub's Windows runners), else the one Git for Windows ships.
+function Get-OpenSsl {
+  $command = Get-Command openssl -ErrorAction SilentlyContinue
+  if ($command) { return $command.Source }
+  foreach ($candidate in "$env:ProgramFiles\Git\usr\bin\openssl.exe", "$env:ProgramFiles\Git\mingw64\bin\openssl.exe") {
+    if (Test-Path $candidate) { return $candidate }
+  }
+  throw "OpenSSL not found: install Git for Windows or put openssl on PATH."
+}
+
 # gh's output, or $null when it fails (a missing release, say). Windows
 # PowerShell turns a native command's stderr into errors that "Stop" throws.
 function Invoke-GhQuiet {
@@ -86,7 +98,7 @@ function Invoke-GhQuiet {
   $output
 }
 
-foreach ($file in "update.secret", "kanso-release.jks", "secrets.env") {
+foreach ($file in "update.secret", "kanso-release.jks", "secrets.env", "files.pem") {
   if (-not (Test-Path (Join-Path $Keys $file))) { throw "Missing $file in $Keys" }
 }
 foreach ($line in Get-Content (Join-Path $Keys "secrets.env")) {
@@ -142,11 +154,33 @@ if ($apk) { $manifestArgs += @("--link", "android=$base/$apkName") }
 if ($Notes) { $manifestArgs += @("--notes", (Resolve-Path $Notes)) }
 Invoke-Step "update manifest" { nsh update-manifest @manifestArgs }
 
+# A detached Ed25519 signature beside each download, for people who check what
+# they downloaded by hand (docs/RELEASING.md). The updater does not need them:
+# the signed latest.json holds each archive's SHA-256.
+$downloads = @($archives.FullName)
+if ($apk) { $downloads += Join-Path $out $apkName }
+if ($setup) { $downloads += $setup.FullName }
+$downloads += $linuxPackages
+$downloads = @($downloads | Select-Object -Unique)
+$openssl = Get-OpenSsl
+$fileKey = (Join-Path $Keys "files.pem") -replace '\\', '/'
+$filePub = (Join-Path $root "docs/kanso-files.pub.pem") -replace '\\', '/'
+$signatures = @()
+foreach ($download in $downloads) {
+  $file = $download -replace '\\', '/'
+  Invoke-Step "sign $(Split-Path -Leaf $download)" {
+    & $openssl pkeyutl -sign -inkey $fileKey -rawin -in $file -out "$file.sig"
+    if ($LASTEXITCODE -eq 0) { & $openssl pkeyutl -verify -pubin -inkey $filePub -rawin -in $file -sigfile "$file.sig" | Out-Null }
+  }
+  $signatures += "$download.sig"
+}
+
 $assets = @($archives.FullName) + @(Join-Path $out "latest.json")
 if (Test-Path (Join-Path $out "latest.json.sig")) { $assets += Join-Path $out "latest.json.sig" }
 if ($apk) { $assets += Join-Path $out $apkName }
 if ($setup) { $assets += $setup.FullName }
 $assets += $linuxPackages
+$assets += $signatures
 $assets += @(Get-ChildItem $out -File -Filter "notes*.md" | ForEach-Object FullName)
 
 Write-Host ""
