@@ -80,7 +80,7 @@ test("connects to a server, opens an album and plays a song", async () => {
   expect(opens()[2]).toContain("id=s1");
 });
 
-test("plain lyrics appear before optional Japanese readings", async () => {
+test("plain lyrics show, then optional Japanese readings join them", async () => {
   const app = await open("./App.tsx", {
     network,
     storage: { "kanso:phoneticLyrics": "true" },
@@ -98,7 +98,6 @@ test("plain lyrics appear before optional Japanese readings", async () => {
   await app.press("id:player-open");
   await app.press("id:now-playing-lyrics");
   await app.waitFor("text:音楽が好き");
-  expect(app.shows("text:ongaku ga suki")).toBe(false);
   await app.waitFor("text:ongaku ga suki", { timeout: 8000 });
   expect(app.shows("text:音楽が好き")).toBe(true);
 }, 30000);

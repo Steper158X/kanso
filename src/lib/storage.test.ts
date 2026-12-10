@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { deleteSecret, getSecret, saveSecret, secretAccount } from "./secrets";
+import { deleteSecret, getSecret, saveSecret, secretAccount, secretsPersist } from "./secrets";
 import { readSetting, writeSetting } from "./storage";
 
 test("settings round-trip as JSON", async () => {
@@ -22,6 +22,8 @@ test("secrets save, read and delete", async () => {
 });
 
 test("passwords kept in Storage by an earlier version move to the credential store", async () => {
+  // Without a credential store (a Linux CI runner has no Secret Service) passwords stay in memory only.
+  if (!(await secretsPersist())) return;
   const { Storage } = await import("nsh");
   await Storage.setItem("kanso:secret:server-old", "legacy-pw");
   expect(await getSecret("server-old")).toBe("legacy-pw");
