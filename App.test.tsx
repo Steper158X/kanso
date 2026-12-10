@@ -59,6 +59,15 @@ test("connects to a server, opens an album and plays a song", async () => {
   await app.press("id:player-toggle");
   expect(app.audio().some((call) => call.command === "pause")).toBe(true);
 
+  // Space plays and pauses, even right after a click on the toggle.
+  const count = (command: string) => app.audio().filter((call) => call.command === command).length;
+  const resumes = count("resume");
+  await app.keyboard.press("space");
+  await app.waitUntil(() => count("resume") === resumes + 1);
+  const pauses = count("pause");
+  await app.keyboard.press("space");
+  await app.waitUntil(() => count("pause") === pauses + 1);
+
   // Full screen player: lyrics, then the queue.
   await app.press("id:player-open");
   await app.waitFor("id:now-playing");

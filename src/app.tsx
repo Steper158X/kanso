@@ -1,4 +1,4 @@
-import { effect, horizontalSizeClass, Image, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
+import { effect, horizontalSizeClass, Image, keymap, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
 import { pageInsetClass, type OwnTitle } from "./components/common";
@@ -67,6 +67,9 @@ function boot() {
     await usePlayer().init();
     connectMediaControls(usePlayer());
     connectDiscordPresence(usePlayer());
+    // Space plays and pauses instead of scrolling the page; typing in a search
+    // field keeps it, and a button just clicked doesn't take it as a press.
+    keymap.bind("space", () => usePlayer().toggle(), { when: "notEditing", overFocused: "pointer" });
     checkForUpdatesLater();
     booted.set(true);
   })();
