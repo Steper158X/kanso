@@ -15,6 +15,7 @@ use std::{
 
 use keyring_core::{Entry, Error};
 
+mod colors;
 mod discord;
 mod folders;
 mod media;
@@ -26,6 +27,7 @@ fn native(registry: &mut Registry) {
     registry.module::<SecureStore>().fake(FAKE_NAME, Arc::new(FakeStore));
     registry.module::<media::MediaControls>().fake(media::FAKE_NAME, Arc::new(media::FakeMedia));
     registry.module::<discord::DiscordPresence>().fake(discord::FAKE_NAME, Arc::new(discord::FakeDiscord));
+    registry.module::<colors::CoverColors>();
     registry.module::<folders::Folders>().fake(folders::FAKE_NAME, Arc::new(folders::FakeFolders));
 }
 

@@ -8,7 +8,8 @@ import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t, type MessageKey } from "../i18n";
 import { formatTime } from "../lib/format";
-import { isGlass, pageBgClass } from "../lib/glass";
+import { coverColor } from "../lib/cover-color";
+import { isDark, isGlass, pageBgClass } from "../lib/glass";
 import { subsonicErrorKey } from "../lib/subsonic";
 import { titleBarHeight } from "../lib/title-bar";
 import type { Album, Song } from "../lib/types";
@@ -298,6 +299,37 @@ function AlbumHeader(props: { album?: Album; songs: Song[]; discs: number }) {
   );
 }
 
+/** A soft light in the artwork's main color, falling from the top of the page and fading out. */
+function AlbumGlow(props: { coverArt?: string }) {
+  // A small copy of the cover is plenty to read its color from.
+  const src = () => coverSource(props.coverArt, 64);
+  const color = resource(
+    () => (src() ? props.coverArt : undefined),
+    (id) => coverColor(id, src()!),
+  );
+  const gradient = () => {
+    const rgb = color();
+    if (!rgb) return undefined;
+    const at = (alpha: number) => `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+    const strength = isDark() ? 0.42 : 0.3;
+    return `linear-gradient(to bottom, ${at(strength)} 0%, ${at(strength * 0.45)} 45%, ${at(0)} 100%)`;
+  };
+  return (
+    <View
+      testID="album-glow"
+      class="absolute inset-x-0 top-0"
+      style={{
+        height: horizontalSizeClass() === "regular" ? 560 : 440,
+        backgroundImage: gradient(),
+        opacity: gradient() ? 1 : 0,
+        pointerEvents: "none",
+        transitionProperty: "opacity",
+        transitionDuration: 600,
+      }}
+    />
+  );
+}
+
 export function AlbumPage(props: { id: string; topBar?: JSX.Element }) {
   const servers = useServers();
   const player = usePlayer();
@@ -319,41 +351,44 @@ export function AlbumPage(props: { id: string; topBar?: JSX.Element }) {
     return list;
   };
   return (
-    <List
-      testID="album-songs"
-      each={items()}
-      keyExtractor={(item) => (item.kind === "disc" ? `disc-${item.disc}` : item.song.id)}
-      class={`flex-1 ${pageBgClass()}`}
-      contentClass={`pb-4 ${horizontalSizeClass() === "regular" ? "px-6" : "px-3"}`}
-      contentInset={floatingScrollInset()}
-      scrollbarInset={floatingScrollInset()}
-      header={
-        <View>
-          <View class={horizontalSizeClass() === "regular" ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
-          <AlbumHeader album={data()?.album} songs={songs()} discs={discs()} />
-        </View>
-      }
-    >
-      {(item) => (
-        <If
-          when={item().kind === "song"}
-          else={
-            <View class="flex-row items-center gap-2 px-3 pt-4 pb-1">
-              <Icon name="Disc3" size={14} color="muted-foreground" />
-              <Text class="text-xs font-semibold text-muted-foreground">
-                {t("album.disc", { n: (item() as { disc: number }).disc })}
-              </Text>
-            </View>
-          }
-        >
-          <TrackRow
-            song={(item() as { song: Song }).song}
-            index={(item() as { index: number }).index}
-            inAlbum
-            onPlay={() => player.playNow(songs(), (item() as { index: number }).index, data()?.album.name)}
-          />
-        </If>
-      )}
-    </List>
+    <View class={`relative flex-1 ${pageBgClass()}`}>
+      <AlbumGlow coverArt={data()?.album.coverArt} />
+      <List
+        testID="album-songs"
+        each={items()}
+        keyExtractor={(item) => (item.kind === "disc" ? `disc-${item.disc}` : item.song.id)}
+        class="flex-1"
+        contentClass={`pb-4 ${horizontalSizeClass() === "regular" ? "px-6" : "px-3"}`}
+        contentInset={floatingScrollInset()}
+        scrollbarInset={floatingScrollInset()}
+        header={
+          <View>
+            <View class={horizontalSizeClass() === "regular" ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
+            <AlbumHeader album={data()?.album} songs={songs()} discs={discs()} />
+          </View>
+        }
+      >
+        {(item) => (
+          <If
+            when={item().kind === "song"}
+            else={
+              <View class="flex-row items-center gap-2 px-3 pt-4 pb-1">
+                <Icon name="Disc3" size={14} color="muted-foreground" />
+                <Text class="text-xs font-semibold text-muted-foreground">
+                  {t("album.disc", { n: (item() as { disc: number }).disc })}
+                </Text>
+              </View>
+            }
+          >
+            <TrackRow
+              song={(item() as { song: Song }).song}
+              index={(item() as { index: number }).index}
+              inAlbum
+              onPlay={() => player.playNow(songs(), (item() as { index: number }).index, data()?.album.name)}
+            />
+          </If>
+        )}
+      </List>
+    </View>
   );
 }
