@@ -562,6 +562,13 @@ export const th: Record<MessageKey, string> = {
   "downloads.desktopOnly": "การดาวน์โหลดใช้ได้เฉพาะในแอปเดสก์ท็อป",
   "settings.lyrics": "เนื้อเพลง",
   "settings.lyricsDesc": "การแสดงเนื้อเพลงในหน้าเล่นเพลง",
+  "settings.lyricsSources": "แหล่งเนื้อเพลง",
+  "settings.lrclibLyrics": "เนื้อเพลงจาก LRCLIB",
+  "settings.lrclibLyricsHint":
+    "ค้นเนื้อเพลงจาก LRCLIB ฐานข้อมูลเนื้อเพลงฟรี เมื่อเซิร์ฟเวอร์ไม่มีเนื้อเพลง หรือมีแต่ไม่มีจังหวะทีละคำ บางเพลงจะไฮไลต์ทีละคำ ระบบจะส่งชื่อเพลง ศิลปิน และอัลบั้มไปที่ lrclib.net",
+  "settings.neteaseLyrics": "เนื้อเพลงจาก NetEase Cloud Music",
+  "settings.neteaseLyricsHint":
+    "ถ้า LRCLIB ก็ไม่มีจังหวะทีละคำ จะลองหาจาก NetEase Cloud Music ซึ่งมีจังหวะทีละคำในเพลงมากกว่า โดยเฉพาะเพลงจีน ญี่ปุ่น และเกาหลี เป็น API ไม่เป็นทางการ อาจใช้ไม่ได้เมื่อไรก็ได้ ระบบจะส่งชื่อเพลงและศิลปินไปที่ music.163.com ในจีน",
   "settings.phoneticLyrics": "คำอ่านเนื้อเพลง",
   "settings.phoneticLyricsHint":
     "แสดงคำอ่านของเนื้อเพลงภาษาญี่ปุ่น เกาหลี และจีน เป็นบรรทัดเล็กด้านล่าง ถ้าไฟล์เนื้อเพลงมีคำอ่านอยู่แล้วจะใช้ของไฟล์ก่อน",

@@ -8,10 +8,29 @@ const lyricsCache = new Map<string, Lyrics | null>();
 const phoneticCache = new WeakMap<Lyrics, Lyrics>();
 
 type LyricsClient = Pick<SubsonicClient, "baseUrl" | "getLyricsBySongId" | "getLyrics">;
+/** A lyrics source outside the server, such as LRCLIB; `find` throws when the lookup fails. */
+export interface LyricsProvider {
+  id: string;
+  find: (song: Song) => Promise<Lyrics | null>;
+}
 
-/** A song's lyrics (OpenSubsonic first, then the legacy call), cached per server. */
-export async function loadLyrics(client: LyricsClient, song: Song): Promise<Lyrics | null> {
-  const key = `${client.baseUrl}|${song.id}`;
+/** Word timings beat synced lines, which beat plain text. */
+function richness(lyrics: Lyrics | null): number {
+  if (!lyrics) return -1;
+  return lyrics.lines.some((line) => line.words) ? 2 : lyrics.synced ? 1 : 0;
+}
+
+/**
+ * A song's lyrics (OpenSubsonic first, then the legacy call), cached per
+ * server. Each provider is asked in turn until one has word timings, and the
+ * richest lyrics win. A failed lookup is not cached, so the next open tries again.
+ */
+export async function loadLyrics(
+  client: LyricsClient,
+  song: Song,
+  providers: LyricsProvider[] = [],
+): Promise<Lyrics | null> {
+  const key = [client.baseUrl, song.id, ...providers.map((provider) => provider.id)].join("|");
   if (lyricsCache.has(key)) {
     // Move it to the back so the cache drops the least recently used.
     const hit = lyricsCache.get(key) ?? null;
@@ -19,8 +38,19 @@ export async function loadLyrics(client: LyricsClient, song: Song): Promise<Lyri
     lyricsCache.set(key, hit);
     return hit;
   }
-  const lyrics =
+  let lyrics =
     (await client.getLyricsBySongId(song.id)) ?? (await client.getLyrics(song.artist ?? "", song.title));
+  let failed = false;
+  for (const provider of providers) {
+    if (richness(lyrics) === 2) break;
+    try {
+      const found = await provider.find(song);
+      if (richness(found) > richness(lyrics)) lyrics = found;
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed) return lyrics;
   lyricsCache.set(key, lyrics);
   if (lyricsCache.size > LYRICS_CACHE_LIMIT) {
     lyricsCache.delete(lyricsCache.keys().next().value!);

@@ -168,6 +168,10 @@ export const glassBrightnessLight = setting("glassBrightnessLight", DEFAULT_GLAS
 export const glassBlur = setting("glassBlur", DEFAULT_GLASS_BLUR, clamped(0, MAX_GLASS_BLUR));
 export const autoUpdate = setting("autoUpdate", true, optOut);
 export const updateChannel = setting<UpdateChannel>("updateChannel", "stable", oneOf(["stable", "prerelease"] as const));
+/** Look up lyrics on LRCLIB when the server has none or none with word timings. Sends the song out, so opt-in. */
+export const lrclibLyrics = setting("lrclibLyrics", false, optIn);
+/** Then on NetEase Cloud Music, an unofficial API with more word timings. Opt-in for the same reason. */
+export const neteaseLyrics = setting("neteaseLyrics", false, optIn);
 /** Show a small reading line (romaji, pinyin, …) under each lyric line. */
 export const phoneticLyrics = setting("phoneticLyrics", false, optIn);
 export const lyricsBlur = setting<LyricsBlur>("lyricsBlur", "soft", oneOf(["off", "soft", "strong"] as const));

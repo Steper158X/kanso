@@ -560,6 +560,13 @@ export const zh: PartialMessages = {
   "downloads.desktopOnly": "下载功能仅在桌面应用中可用",
   "settings.lyrics": "歌词",
   "settings.lyricsDesc": "播放器中歌词的显示方式",
+  "settings.lyricsSources": "歌词来源",
+  "settings.lrclibLyrics": "LRCLIB 歌词",
+  "settings.lrclibLyricsHint":
+    "当服务器没有歌词或歌词没有逐字时间时，从免费歌词库 LRCLIB 查找。部分歌曲会逐字高亮。会把歌曲名、艺术家和专辑发送到 lrclib.net。",
+  "settings.neteaseLyrics": "网易云音乐歌词",
+  "settings.neteaseLyricsHint":
+    "如果 LRCLIB 也没有逐字时间，再从网易云音乐查找，它有更多歌曲的逐字歌词，尤其是中文、日文和韩文歌曲。这是非官方接口，随时可能失效。会把歌曲名和艺术家发送到 music.163.com。",
   "settings.phoneticLyrics": "注音歌词",
   "settings.phoneticLyricsHint":
     "在下方以小字显示日语、韩语和中文歌词的读音。若歌词文件中带有读音，则优先使用。",

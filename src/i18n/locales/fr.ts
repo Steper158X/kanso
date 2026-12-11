@@ -568,6 +568,13 @@ export const fr: PartialMessages = {
   "downloads.desktopOnly": "Les téléchargements ne sont disponibles que dans l’application de bureau",
   "settings.lyrics": "Paroles",
   "settings.lyricsDesc": "Affichage des paroles dans le lecteur",
+  "settings.lyricsSources": "Sources des paroles",
+  "settings.lrclibLyrics": "Paroles de LRCLIB",
+  "settings.lrclibLyricsHint":
+    "Cherche les paroles sur LRCLIB, une base de paroles gratuite, quand ton serveur n'en a pas ou pas synchronisées mot à mot. Certaines chansons s'illuminent alors mot par mot. Envoie le titre, l'artiste et l'album à lrclib.net.",
+  "settings.neteaseLyrics": "Paroles de NetEase Cloud Music",
+  "settings.neteaseLyricsHint":
+    "Si LRCLIB n'a pas non plus les temps par mot, essaie NetEase Cloud Music, qui les a pour bien plus de chansons, surtout chinoises, japonaises et coréennes. C'est une API non officielle qui peut cesser de fonctionner. Envoie le titre et l'artiste à music.163.com, en Chine.",
   "settings.phoneticLyrics": "Paroles phonétiques",
   "settings.phoneticLyricsHint":
     "Affiche la prononciation des lignes en japonais, coréen et chinois sur une petite seconde ligne. Utilise les lectures du fichier de paroles lorsqu’il en contient.",

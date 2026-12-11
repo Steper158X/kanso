@@ -36,6 +36,8 @@ import {
   maxBitRate,
   playerLayout,
   preferLocal,
+  lrclibLyrics,
+  neteaseLyrics,
   phoneticLyrics,
   lyricsBlur,
   lyricsBlurSmooth,
@@ -907,6 +909,38 @@ function LyricsGroup() {
   );
 }
 
+function LyricsSourcesGroup() {
+  return (
+    <Group title={t("settings.lyricsSources")}>
+      <Row label={t("settings.lrclibLyrics")} hint={t("settings.lrclibLyricsHint")}>
+        <Toggle
+          testID="settings-lrclib-lyrics"
+          accessibilityLabel={t("settings.lrclibLyrics")}
+          checked={lrclibLyrics()}
+          onChange={(checked) => lrclibLyrics.set(checked)}
+        />
+      </Row>
+      <Row label={t("settings.neteaseLyrics")} hint={t("settings.neteaseLyricsHint")}>
+        <Toggle
+          testID="settings-netease-lyrics"
+          accessibilityLabel={t("settings.neteaseLyrics")}
+          checked={neteaseLyrics()}
+          onChange={(checked) => neteaseLyrics.set(checked)}
+        />
+      </Row>
+    </Group>
+  );
+}
+
+function LyricsSection() {
+  return (
+    <>
+      <LyricsGroup />
+      <LyricsSourcesGroup />
+    </>
+  );
+}
+
 function AboutGroup() {
   return (
     <>
@@ -958,7 +992,7 @@ const SECTIONS = [
   { id: "playback", icon: "Music", Content: PlaybackGroup },
   { id: "downloads", icon: "Download", Content: DownloadsSection },
   { id: "cache", icon: "HardDrive", Content: CacheSection },
-  { id: "lyrics", icon: "MicVocal", Content: LyricsGroup },
+  { id: "lyrics", icon: "MicVocal", Content: LyricsSection },
   { id: "servers", icon: "Server", Content: ServersGroup },
   { id: "about", icon: "Info", Content: AboutGroup },
 ] satisfies { id: SettingsSection; icon: IconName; Content: (props: { titleBarHeight?: number }) => JSX.Element }[];

@@ -565,6 +565,13 @@ export const en = {
   "downloads.desktopOnly": "Downloads are only available in the desktop app",
   "settings.lyrics": "Lyrics",
   "settings.lyricsDesc": "How lyrics are shown in the player",
+  "settings.lyricsSources": "Lyrics sources",
+  "settings.lrclibLyrics": "LRCLIB lyrics",
+  "settings.lrclibLyricsHint":
+    "Look up lyrics on LRCLIB, a free lyrics database, when your server has none or has them without word timings. Some songs then light up word by word. Sends the song's title, artist and album to lrclib.net.",
+  "settings.neteaseLyrics": "NetEase Cloud Music lyrics",
+  "settings.neteaseLyricsHint":
+    "If LRCLIB has no word timings either, try NetEase Cloud Music, which has them for many more songs, especially Chinese, Japanese and Korean ones. It is an unofficial API and may stop working. Sends the song's title and artist to music.163.com in China.",
   "settings.phoneticLyrics": "Phonetic lyrics",
   "settings.phoneticLyricsHint":
     "Show how to read Japanese, Korean and Chinese lines in a small second line. Uses readings from the lyrics file when it has them.",

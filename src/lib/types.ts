@@ -115,6 +115,15 @@ export interface LyricLine {
   value: string;
   /** How to read `value` (romaji, pinyin, …), from the file or generated. */
   phonetic?: string;
+  /** Word timings, in order; their texts joined make `value`. */
+  words?: LyricWord[];
+}
+
+export interface LyricWord {
+  /** Start time in seconds. */
+  start: number;
+  /** The word with the space after it, if any. */
+  text: string;
 }
 
 export interface Lyrics {

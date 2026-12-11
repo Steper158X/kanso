@@ -145,6 +145,12 @@ test("library opens a playlist and settings", async () => {
   await app.press("id:settings-section-lyrics");
   await app.press("id:settings-phonetic");
   await app.waitUntil(() => app.storage()["kanso:phoneticLyrics"] === "true");
+  // Lyrics sources sit in a card of their own, both off until turned on.
+  await app.waitFor("text:LYRICS SOURCES");
+  expect(app.storage()["kanso:lrclibLyrics"]).toBeUndefined();
+  await app.press("id:settings-lrclib-lyrics");
+  await app.press("id:settings-netease-lyrics");
+  await app.waitUntil(() => app.storage()["kanso:lrclibLyrics"] === "true" && app.storage()["kanso:neteaseLyrics"] === "true");
   await app.press("id:settings-close");
   await app.waitUntil(() => !app.shows("id:settings"));
   await app.waitFor("id:library-settings");

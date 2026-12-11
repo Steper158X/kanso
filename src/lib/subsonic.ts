@@ -1,3 +1,4 @@
+import { splitWords } from "./lrc";
 import { md5 } from "./md5";
 import { isLatinText, needsReading } from "./phonetic";
 import type {
@@ -137,10 +138,16 @@ function parseStructuredLyrics(raw: any): Lyrics | null {
         lang: String(entry.lang ?? ""),
         synced: Boolean(entry.synced),
         lines: toArray<any>(entry.line)
-          .map((line) => ({
-            start: typeof line?.start === "number" ? Math.max(0, line.start - offset) / 1000 : undefined,
-            value: String(line?.value ?? "").trim(),
-          }))
+          .map((line): LyricLine => {
+            const value = String(line?.value ?? "").trim();
+            if (typeof line?.start !== "number") return { value };
+            const shift = (ms: number) => Math.max(0, ms - offset) / 1000;
+            // Enhanced LRC word stamps the server left in the text.
+            const split = splitWords(value, line.start / 1000);
+            return split.words
+              ? { start: shift(line.start), value: split.value, words: split.words.map((word) => ({ ...word, start: shift(word.start * 1000) })) }
+              : { start: shift(line.start), value };
+          })
           .filter((line) => line.value.length > 0),
       };
     })

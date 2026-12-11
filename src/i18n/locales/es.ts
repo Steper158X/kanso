@@ -568,6 +568,13 @@ export const es: PartialMessages = {
   "downloads.desktopOnly": "Las descargas solo están disponibles en la aplicación de escritorio",
   "settings.lyrics": "Letras",
   "settings.lyricsDesc": "Cómo se muestran las letras en el reproductor",
+  "settings.lyricsSources": "Fuentes de letras",
+  "settings.lrclibLyrics": "Letras de LRCLIB",
+  "settings.lrclibLyricsHint":
+    "Busca letras en LRCLIB, una base de datos de letras gratuita, cuando tu servidor no las tiene o no las tiene sincronizadas palabra por palabra. Algunas canciones se iluminan palabra por palabra. Envía el título, el artista y el álbum a lrclib.net.",
+  "settings.neteaseLyrics": "Letras de NetEase Cloud Music",
+  "settings.neteaseLyricsHint":
+    "Si LRCLIB tampoco tiene tiempos por palabra, prueba NetEase Cloud Music, que los tiene para muchas más canciones, sobre todo chinas, japonesas y coreanas. Es una API no oficial y puede dejar de funcionar. Envía el título y el artista a music.163.com, en China.",
   "settings.phoneticLyrics": "Letras fonéticas",
   "settings.phoneticLyricsHint":
     "Muestra cómo leer las líneas en japonés, coreano y chino en una segunda línea pequeña. Usa las lecturas del archivo de letra cuando las incluye.",

@@ -113,3 +113,22 @@ test("synced lyrics apply the server's offset", async () => {
   const lyrics = await client().getLyricsBySongId("s1");
   expect(lyrics?.lines.map((line) => line.start)).toEqual([0, 3.5]);
 });
+
+test("word stamps a server leaves in synced lines become word timings", async () => {
+  stubFetch({
+    "subsonic-response": {
+      status: "ok",
+      lyricsList: {
+        structuredLyrics: [
+          { lang: "en", synced: true, offset: 500, line: [{ start: 2000, value: "<00:02.00>Hello <00:03.00>world" }] },
+        ],
+      },
+    },
+  });
+  const lyrics = await client().getLyricsBySongId("s1");
+  expect(lyrics?.lines[0]).toEqual({
+    start: 1.5,
+    value: "Hello world",
+    words: [{ start: 1.5, text: "Hello " }, { start: 2.5, text: "world" }],
+  });
+});

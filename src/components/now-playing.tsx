@@ -9,10 +9,12 @@ import { t } from "../i18n";
 import { useCoverColor } from "../lib/cover-color";
 import { formatTime } from "../lib/format";
 import type { Lyrics } from "../lib/types";
-import { activeLine, loadLyrics, withPhonetics } from "../player/lyrics";
+import { fetchLrclib } from "../lib/lrclib";
+import { fetchNetease } from "../lib/netease";
+import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../player/lyrics";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
-import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, phoneticLyrics } from "../state/settings";
+import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, phoneticLyrics } from "../state/settings";
 import { Cover, coverSource } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
@@ -77,6 +79,8 @@ const EDGE_FADE = 72;
  * second, and the glide to the next line takes a moment, so without a lead the lyrics trail the voice.
  */
 const LYRICS_LEAD = 0.35;
+/** How early a timed word lights up, in seconds: words have no glide to wait for, only the frame. */
+const WORD_LEAD = 0.05;
 
 /** The current song's lyrics, following playback. */
 export function LyricsView(props: { large?: boolean; compact?: boolean }) {
@@ -88,10 +92,13 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   effect(() => {
     const song = player.current();
     const client = servers.client();
+    const providers: LyricsProvider[] = [];
+    if (lrclibLyrics()) providers.push({ id: "lrclib", find: (song) => fetchLrclib(song) });
+    if (neteaseLyrics()) providers.push({ id: "netease", find: (song) => fetchNetease(song) });
     lyrics.set(undefined);
     if (!song || !client) return;
     let stale = false;
-    void loadLyrics(client, song).then(
+    void loadLyrics(client, song, providers).then(
       (found) => { if (!stale) lyrics.set(found); },
       () => { if (!stale) lyrics.set(null); },
     );
@@ -124,6 +131,32 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   const active = computed(() => {
     const current = lyrics();
     return current?.synced ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
+  });
+  /**
+   * The playback position, advanced every frame while the sung line has word timings: the player
+   * reports it about 4 times a second, too coarse to light words as they are sung.
+   */
+  const clock = signal(0);
+  const timedWords = computed(() => Boolean(lyrics()?.lines[active()]?.words));
+  effect(() => {
+    const position = player.position();
+    clock.set(position);
+    if (!player.playing() || !timedWords()) return;
+    const from = performance.now();
+    let frame = requestAnimationFrame(function tick() {
+      clock.set(position + (performance.now() - from) / 1000);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+  /** How many words of the sung line have started; a computed, so spans restyle once per word. */
+  const litWords = computed(() => {
+    const words = lyrics()?.lines[active()]?.words;
+    if (!words) return 0;
+    const now = clock() + WORD_LEAD;
+    let count = 0;
+    while (count < words.length && words[count].start <= now) count += 1;
+    return count;
   });
   /** Synced lyrics before their first line: every line waits, dimmed. */
   const waiting = () => Boolean(lyrics()?.synced) && active() < 0;
@@ -259,7 +292,11 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
               index() === active() || (active() < 0 && !waiting()) ? "text-foreground" : "text-foreground/90"
             }`}
           >
-            {line().value}
+            <If when={index() === active() && line().words} else={line().value}>
+              {line().words!.map((word, position) => (
+                <Text class={position < litWords() ? "text-foreground" : "text-foreground/40"}>{word.text}</Text>
+              ))}
+            </If>
           </Text>
           <If when={reading()}>
             <Text class="text-sm text-muted-foreground">{reading()}</Text>

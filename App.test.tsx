@@ -153,3 +153,75 @@ test("the setup card fills a phone screen", async () => {
   expect(card?.width).toBe(390);
   expect(card!.height).toBeGreaterThanOrEqual(844 - 1);
 });
+
+test("online lyrics light up word by word as the song plays", async () => {
+  const lyricsfile = [
+    "lines:",
+    "- text: Hello world",
+    "  start_ms: 0",
+    "  words:",
+    "  - text: 'Hello '",
+    "    start_ms: 0",
+    "  - text: world",
+    "    start_ms: 30000",
+  ].join("\n");
+  const app = await open("./App.tsx", {
+    network: {
+      ...network,
+      "GET https://music.test/rest/getAlbum?*": ok({
+        album: { id: "al1", name: "Blue Album", song: [{ id: "s1", title: "First Song", artist: "Kanso Band", duration: 200 }] },
+      }),
+      "GET https://music.test/rest/getLyricsBySongId*": ok(),
+      "GET https://music.test/rest/getLyrics?*": ok(),
+      "GET https://lrclib.net/api/get?*": { body: { hasWordSync: true, lyricsfile, syncedLyrics: "[00:00.00]Hello world" } },
+    },
+    storage: { "kanso:lrclibLyrics": "true" },
+    clock: {},
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.press("id:newest-album-al1");
+  await app.press("id:song-s1");
+  await app.press("id:player-open");
+  await app.press("id:now-playing-lyrics");
+  await app.waitFor("text:Hello world");
+  const color = (text: string) => app.spanStyle(`id:now-playing >> text:${text}`).color;
+  expect(color("world")).not.toBe(color("Hello "));
+  await app.waitUntil(() => color("world") === color("Hello "), { timeout: 40000 });
+}, 30000);
+
+test("NetEase lyrics light up word by word when only it is turned on", async () => {
+  const app = await open("./App.tsx", {
+    network: {
+      ...network,
+      "GET https://music.test/rest/getAlbum?*": ok({
+        album: { id: "al1", name: "Blue Album", song: [{ id: "s1", title: "First Song", artist: "Kanso Band", duration: 200 }] },
+      }),
+      "GET https://music.test/rest/getLyricsBySongId*": ok(),
+      "GET https://music.test/rest/getLyrics?*": ok(),
+      "GET https://music.163.com/api/search/get?*": {
+        body: { result: { songs: [{ id: 7, name: "First Song", duration: 200000, artists: [{ name: "Kanso Band" }] }] } },
+      },
+      "GET https://music.163.com/api/song/lyric/v1?*": {
+        body: { yrc: { lyric: "[0,40000](0,1000,0)Hello (30000,1000,0)world" } },
+      },
+    },
+    storage: { "kanso:neteaseLyrics": "true" },
+    clock: {},
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.press("id:newest-album-al1");
+  await app.press("id:song-s1");
+  await app.press("id:player-open");
+  await app.press("id:now-playing-lyrics");
+  await app.waitFor("text:Hello world");
+  const color = (text: string) => app.spanStyle(`id:now-playing >> text:${text}`).color;
+  expect(color("world")).not.toBe(color("Hello "));
+}, 30000);

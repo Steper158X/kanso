@@ -568,6 +568,13 @@ export const de: PartialMessages = {
   "downloads.desktopOnly": "Downloads sind nur in der Desktop-App verfügbar",
   "settings.lyrics": "Songtexte",
   "settings.lyricsDesc": "Wie Songtexte im Player angezeigt werden",
+  "settings.lyricsSources": "Songtext-Quellen",
+  "settings.lrclibLyrics": "Songtexte von LRCLIB",
+  "settings.lrclibLyricsHint":
+    "Sucht Songtexte in LRCLIB, einer freien Songtext-Datenbank, wenn dein Server keine oder keine wortgenauen hat. Manche Songs leuchten dann Wort für Wort auf. Sendet Titel, Interpret und Album an lrclib.net.",
+  "settings.neteaseLyrics": "Songtexte von NetEase Cloud Music",
+  "settings.neteaseLyricsHint":
+    "Hat auch LRCLIB keine Wortzeiten, wird NetEase Cloud Music gefragt, das sie für viel mehr Songs hat, vor allem chinesische, japanische und koreanische. Die API ist inoffiziell und kann jederzeit ausfallen. Sendet Titel und Interpret an music.163.com in China.",
   "settings.phoneticLyrics": "Phonetische Songtexte",
   "settings.phoneticLyricsHint":
     "Zeigt die Aussprache japanischer, koreanischer und chinesischer Zeilen in einer kleinen zweiten Zeile. Nutzt Lesungen aus der Songtextdatei, wenn vorhanden.",
