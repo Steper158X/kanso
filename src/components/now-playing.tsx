@@ -16,7 +16,7 @@ import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../p
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
 import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
-import { Cover, coverSource } from "./cover";
+import { Cover, coverSource, TiltCover } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
 import { SleepTimerControl } from "./sleep-timer";
@@ -600,6 +600,15 @@ function BigCover(props: { coverArt?: string; aside: boolean; width: number; hei
   );
 }
 
+/** The framed artwork of the classic styles: in the "tilt" style it leans under the pointer. */
+function FramedCover(props: { id?: string }) {
+  return (
+    <If when={nowPlayingStyle() === "tilt"} else={<Cover id={props.id} size={800} class="size-full rounded-xl shadow-2xl" />}>
+      <TiltCover testID="now-playing-tilt" id={props.id} size={800} class="size-full" coverClass="rounded-xl shadow-2xl" />
+    </If>
+  );
+}
+
 /** How long the big cover takes to move between the middle and the left, in ms. */
 const GLIDE_MS = 650;
 /** How far the big-cover title sits from the left edge of the player's content, beside the lyrics. */
@@ -864,6 +873,8 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
     player.setLyricsOpen(false);
   };
   const bigCover = () => nowPlayingStyle() === "cover";
+  /** The tilt style: the artwork alone, larger, with no title under it. */
+  const tilt = () => nowPlayingStyle() === "tilt";
   /** The big-cover style with lyrics or the queue open: the artwork fills the left side. */
   const wall = () => bigCover() && panel() !== "cover";
   /**
@@ -948,13 +959,13 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                 replayOn={() => player.current()?.id}
                 class="min-h-0 w-full flex-1 items-center justify-center gap-6 pb-4"
               >
-                <FitSquare max={416} reserve={110}>
+                <FitSquare max={tilt() ? 720 : 416} reserve={tilt() ? 0 : 110}>
                   {(side) => (
                     <View class="w-full items-center gap-6">
                       <View style={{ width: side, height: side }}>
-                        <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
+                        <FramedCover id={player.current()?.coverArt} />
                       </View>
-                      {title("max-w-[40rem] items-center", "text-center")}
+                      <If when={!tilt()}>{title("max-w-[40rem] items-center", "text-center")}</If>
                     </View>
                   )}
                 </FitSquare>
@@ -966,13 +977,13 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                   when={wall()}
                   else={
                     <View class="min-w-0 flex-1 items-center justify-center gap-6 px-6 pb-4">
-                      <FitSquare max={416} reserve={110}>
+                      <FitSquare max={tilt() ? 640 : 416} reserve={tilt() ? 0 : 110}>
                         {(side) => (
                           <View class="w-full items-center gap-6">
                             <View style={{ width: side, height: side }}>
-                              <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
+                              <FramedCover id={player.current()?.coverArt} />
                             </View>
-                            {title("max-w-[30rem] items-center", "text-center")}
+                            <If when={!tilt()}>{title("max-w-[30rem] items-center", "text-center")}</If>
                           </View>
                         )}
                       </FitSquare>

@@ -254,3 +254,38 @@ test("big cover style fills the left side beside the lyrics, and centers the art
   await app.waitUntil(() => aside() === 0);
   expect(app.shows("id:now-playing-big-cover")).toBe(true);
 });
+
+test("the tilt style lights the full-screen cover under the pointer, and classic stays still", async () => {
+  const start = async (style: string) => {
+    const app = await open("./App.tsx", {
+      network,
+      platform: "windows",
+      width: 1280,
+      height: 800,
+      storage: { "kanso:nowPlayingStyle": JSON.stringify(style) },
+    });
+    await app.waitFor("id:server-url");
+    await app.type("id:server-url", "music.test");
+    await app.type("id:server-username", "me");
+    await app.type("id:server-password", "pw");
+    await app.press("id:server-submit");
+    await app.waitFor("id:newest-album-al1");
+    await app.press("id:newest-album-al1");
+    await app.press("id:song-s1");
+    await app.press("id:player-open");
+    await app.waitFor("id:now-playing");
+    return app;
+  };
+
+  const app = await start("tilt");
+  await app.waitFor("id:now-playing-tilt");
+  const light = () => app.viewStyle("id:now-playing-tilt-light")?.opacity;
+  expect(light()).toBe(0);
+  await app.hover("id:now-playing-tilt");
+  expect(light()).toBe(1);
+  await app.hover("id:now-playing-close");
+  expect(light()).toBe(0);
+
+  const classic = await start("classic");
+  expect(classic.shows("id:now-playing-tilt")).toBe(false);
+});

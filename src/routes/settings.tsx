@@ -572,6 +572,7 @@ function AppearanceGroup() {
               onChange={(value) => nowPlayingStyle.set(value)}
               options={[
                 { value: "classic", label: t("settings.nowPlayingStyle.classic") },
+                { value: "tilt", label: t("settings.nowPlayingStyle.tilt") },
                 { value: "cover", label: t("settings.nowPlayingStyle.cover") },
               ]}
             />
