@@ -211,6 +211,7 @@ export const th: Record<MessageKey, string> = {
   "playlist.playAll": "เล่นทั้งหมด",
   "playlist.songCount": "{count} เพลง",
   "playlist.edit": "แก้ไขรายละเอียด",
+  "playlist.label": "เพลย์ลิสต์",
   "playlist.public": "สาธารณะ",
   "playlist.private": "ส่วนตัว",
   "playlist.emptyTitle": "เพลย์ลิสต์นี้ยังไม่มีเพลง",

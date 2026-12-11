@@ -124,14 +124,14 @@ function title(route: Route): string {
   switch (route.name) {
     case "home":
       return useServers().activeServer()?.name || t("app.name");
+    // Pages that show their own big name: the bar keeps only the back button.
     case "album":
-      return "";
     case "artist":
     case "playlist":
+    case "genre":
+      return "";
     case "albums":
       return route.title;
-    case "genre":
-      return route.genre;
     default:
       return t(`nav.${route.name}` as MessageKey);
   }

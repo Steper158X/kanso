@@ -220,7 +220,8 @@ test("desktop Home returns from a child page and from another sidebar section", 
 
   await app.press("id:side-playlists");
   await app.press("id:playlist-p1");
-  await app.waitFor("id:page-header >> text:Mix");
+  await app.waitFor("id:playlist-title");
+  expect(app.shows("id:page-header >> text:Mix")).toBe(false);
   await app.press("id:side-home");
   await app.waitFor("id:home");
   expect(app.shows("id:nav-back")).toBe(false);

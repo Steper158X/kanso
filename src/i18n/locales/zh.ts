@@ -203,6 +203,7 @@ export const zh: PartialMessages = {
   "playlist.playAll": "全部播放",
   "playlist.songCount": "{count} 首歌曲",
   "playlist.edit": "编辑详情",
+  "playlist.label": "歌单",
   "playlist.public": "公开",
   "playlist.private": "私密",
   "playlist.emptyTitle": "此歌单为空",

@@ -1,7 +1,7 @@
 import { List, resource, signal, Text, View, type ViewStyle } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "../components/button";
-import { AlbumRow, EmptyState, ErrorState, Loading, pageInsetClass, PageTitle, useGrid, type OwnTitle } from "../components/common";
+import { AlbumTile, EmptyState, ErrorState, Loading, pageInsetClass, PageTitle, useGrid, type OwnTitle } from "../components/common";
 import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { t } from "../i18n";
@@ -133,6 +133,7 @@ const PAGE = 50;
 
 export function GenrePage(props: { genre: string }) {
   const servers = useServers();
+  const grid = useGrid(150, 16);
   const albums = signal<import("../lib/types").Album[]>([]);
   const done = signal(false);
   const loading = signal(false);
@@ -161,13 +162,20 @@ export function GenrePage(props: { genre: string }) {
           each={albums()}
           keyExtractor={(album) => album.id}
           class="flex-1"
-          contentClass="px-3 py-2"
+          numColumns={grid.columns()}
+          contentStyle={grid.contentStyle()}
+          onLayout={grid.onLayout}
           contentInset={floatingScrollInset()}
           scrollbarInset={floatingScrollInset()}
           onLoadMore={() => void more()}
+          header={
+            <View style={{ marginHorizontal: -grid.inset() }}>
+              <PageTitle title={props.genre} />
+            </View>
+          }
           empty={loading() ? <Loading /> : <EmptyState icon="Disc3" title={t("common.empty")} />}
         >
-          {(album) => <AlbumRow album={album()} />}
+          {(album) => <AlbumTile album={album()} fluid />}
         </List>
       </If>
     </View>

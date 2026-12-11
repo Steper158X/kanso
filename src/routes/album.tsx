@@ -25,7 +25,7 @@ import { belowTitleBar, TitleBarGap } from "../components/title-bar";
 type Item = { kind: "disc"; disc: number } | { kind: "song"; song: Song; index: number };
 
 /** Total length as h:mm:ss (or m:ss under an hour). */
-function longTime(seconds: number): string {
+export function longTime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   if (!h) return formatTime(seconds);
   const m = Math.floor((seconds % 3600) / 60);
@@ -33,11 +33,11 @@ function longTime(seconds: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function Dot() {
+export function Dot() {
   return <Text class="text-muted-foreground/60">•</Text>;
 }
 
-function ActionIcon(props: { testID?: string; label: string; onPress: () => void; children: JSX.Element; disabled?: boolean }) {
+export function ActionIcon(props: { testID?: string; label: string; onPress: () => void; children: JSX.Element; disabled?: boolean }) {
   return (
     <Button
       testID={props.testID}
@@ -151,7 +151,7 @@ function AlbumActions(props: { album: Album; songs: Song[] }) {
 }
 
 /** The album's artwork at full size over a dark backdrop; a press outside it, Escape or × closes it. */
-function CoverViewer(props: { open: boolean; coverArt?: string; title: string; onClose: () => void }) {
+export function CoverViewer(props: { open: boolean; coverArt?: string; title: string; onClose: () => void }) {
   const src = () => {
     return coverSource(props.coverArt, 1500);
   };
@@ -300,7 +300,7 @@ function AlbumHeader(props: { album?: Album; songs: Song[]; discs: number }) {
 }
 
 /** A soft light in the artwork's main color, falling from the top of the page and fading out. */
-function AlbumGlow(props: { coverArt?: string }) {
+export function AlbumGlow(props: { coverArt?: string }) {
   const color = useCoverColor(() => props.coverArt);
   const gradient = () => {
     const rgb = color();

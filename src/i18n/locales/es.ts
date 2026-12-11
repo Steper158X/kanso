@@ -204,6 +204,7 @@ export const es: PartialMessages = {
   "playlist.playAll": "Reproducir todo",
   "playlist.songCount": "{count} canciones",
   "playlist.edit": "Editar detalles",
+  "playlist.label": "Lista",
   "playlist.public": "Pública",
   "playlist.private": "Privada",
   "playlist.emptyTitle": "Esta lista está vacía",

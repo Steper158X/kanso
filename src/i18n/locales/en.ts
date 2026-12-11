@@ -202,6 +202,7 @@ export const en = {
   "playlist.playAll": "Play all",
   "playlist.songCount": "{count} songs",
   "playlist.edit": "Edit details",
+  "playlist.label": "Playlist",
   "playlist.public": "Public",
   "playlist.private": "Private",
   "playlist.emptyTitle": "This playlist is empty",

@@ -1,6 +1,6 @@
-import { effect, List, resource, signal, Text, View, type JSX } from "nsh";
+import { effect, horizontalSizeClass, List, resource, signal, Text, View, type JSX } from "nsh";
 import { Button } from "../components/button";
-import { DownloadAllButton, EmptyState, ErrorState, Loading } from "../components/common";
+import { EmptyState, ErrorState, Loading } from "../components/common";
 import { Cover } from "../components/cover";
 import { Dropdown } from "../components/dropdown";
 import { Icon } from "../components/icon";
@@ -8,14 +8,165 @@ import { floatingScrollInset } from "../components/player-bar";
 import { ReorderList } from "../components/reorder-list";
 import { artistLine, TrackRow } from "../components/track-row";
 import { t, type MessageKey } from "../i18n";
-import { formatTime } from "../lib/format";
-import { pageBgClass } from "../lib/glass";
+import { isGlass, pageBgClass } from "../lib/glass";
 import { subsonicErrorKey } from "../lib/subsonic";
-import type { Song } from "../lib/types";
+import type { Playlist, Song } from "../lib/types";
 import { usePlayer } from "../player/store";
+import { useDownloads } from "../state/downloads";
 import { usePlaylists } from "../state/playlists";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
+import { ActionIcon, AlbumGlow, CoverViewer, Dot, longTime } from "./album";
+
+/** Download, more (queue, add to, and for its owner edit, reorder, delete) of a playlist. */
+function PlaylistActions(props: { playlist: Playlist; songs: Song[]; editable: boolean; onReorder: () => void }) {
+  const player = usePlayer();
+  const downloads = useDownloads();
+  const playlists = usePlaylists();
+  const allDownloaded = () =>
+    props.songs.length > 0 && props.songs.every((song) => downloads.status(song)?.state === "done");
+  return (
+    <View class="flex-row items-center gap-1">
+      <If when={downloads.available()}>
+        <ActionIcon
+          testID="download-all"
+          label={t(allDownloaded() ? "download.allDownloaded" : "download.downloadAll")}
+          disabled={!props.songs.length || allDownloaded()}
+          onPress={() => downloads.download(props.songs)}
+        >
+          <Icon name={allDownloaded() ? "Check" : "Download"} size={18} color="foreground" />
+        </ActionIcon>
+      </If>
+      <Dropdown
+        testID="playlist-menu"
+        accessibilityLabel={t("action.more")}
+        class="size-9 items-center justify-center rounded-full hover:bg-muted/70 active:bg-muted"
+        entries={[
+          { id: "playNext", label: t("action.playNext"), icon: "ListEnd" },
+          { id: "addToQueue", label: t("action.addToQueue"), icon: "ListPlus" },
+          { id: "addToPlaylist", label: t("playlist.addTo.action"), icon: "ListMusic" },
+          ...(props.editable
+            ? ([
+                "separator",
+                { id: "edit", label: t("playlist.edit"), icon: "Pencil" },
+                ...(props.songs.length > 1 ? [{ id: "reorder", label: t("playlist.reorder"), icon: "GripVertical" as const }] : []),
+                "separator",
+                { id: "delete", label: t("playlist.delete.action"), icon: "Trash2", destructive: true },
+              ] as const)
+            : []),
+        ]}
+        onSelect={(id) => {
+          if (id === "playNext") player.playNext(props.songs);
+          else if (id === "addToQueue") player.addToQueue(props.songs);
+          else if (id === "addToPlaylist") playlists.openAddTo(props.songs);
+          else if (id === "edit") playlists.openEdit(props.playlist);
+          else if (id === "reorder") props.onReorder();
+          else if (id === "delete") playlists.openDelete(props.playlist);
+        }}
+      >
+        <Icon name="Ellipsis" size={18} color="foreground" />
+      </Dropdown>
+    </View>
+  );
+}
+
+/** The playlist's artwork, name and details beside it, laid out as an album's header. */
+function PlaylistHeader(props: {
+  playlist: Playlist;
+  songs: Song[];
+  editable: boolean;
+  onPlay: (shuffle: boolean) => void;
+  onReorder: () => void;
+}) {
+  const wide = () => horizontalSizeClass() === "regular";
+  const viewing = signal(false);
+  const duration = () => props.songs.reduce((sum, song) => sum + (song.duration ?? 0), 0);
+  const meta = () => {
+    const parts: string[] = [t("playlist.songCount", { count: props.songs.length })];
+    if (duration()) parts.push(longTime(duration()));
+    parts.push(t(props.playlist.public ? "playlist.public" : "playlist.private"));
+    return parts;
+  };
+  return (
+    <View class={wide() ? "flex-row items-center gap-8 px-2 pt-2 pb-6" : "items-center gap-3 px-1 pt-2 pb-4"}>
+      <Button
+        testID="playlist-cover"
+        accessibilityLabel={props.playlist.name}
+        class="shrink-0 rounded-xl hover:opacity-90 active:scale-[0.98]"
+        disabled={!props.playlist.coverArt}
+        onPress={() => viewing.set(true)}
+      >
+        <Cover id={props.playlist.coverArt} size={600} class={wide() ? "size-56 rounded-xl shadow-xl" : "size-52 rounded-xl"} />
+      </Button>
+      <CoverViewer
+        open={viewing()}
+        coverArt={props.playlist.coverArt}
+        title={props.playlist.name}
+        onClose={() => viewing.set(false)}
+      />
+      <View class={`min-w-0 gap-2 ${wide() ? "flex-1" : "items-center"}`}>
+        <Text class="text-xs font-semibold text-muted-foreground">{t("playlist.label")}</Text>
+        <Text
+          testID="playlist-title"
+          class={`font-extrabold text-foreground ${wide() ? "text-5xl leading-tight line-clamp-2" : "text-center text-2xl"}`}
+        >
+          {props.playlist.name}
+        </Text>
+        <If when={props.playlist.comment?.trim()}>
+          <Text class={`text-sm text-muted-foreground ${wide() ? "line-clamp-2" : "text-center"}`}>
+            {props.playlist.comment!.trim()}
+          </Text>
+        </If>
+        <View class={`flex-row flex-wrap items-center gap-2 ${wide() ? "" : "justify-center"}`}>
+          <Each of={meta()}>
+            {(part, index) => (
+              <View class="flex-row items-center gap-2">
+                <If when={index() > 0}>
+                  <Dot />
+                </If>
+                <Text class="text-sm text-muted-foreground">{part()}</Text>
+              </View>
+            )}
+          </Each>
+        </View>
+        <View class={`mt-3 flex-row flex-wrap items-center gap-2 ${wide() ? "" : "justify-center"}`}>
+          <Button
+            testID="playlist-play"
+            disabled={!props.songs.length}
+            class="flex-row items-center gap-2 rounded-full bg-primary px-6 py-2.5 hover:bg-primary/90 active:bg-primary/80 disabled:opacity-50"
+            onPress={() => props.onPlay(false)}
+          >
+            <Icon name="Play" size={16} filled color="primary-foreground" />
+            <Text class="font-semibold text-primary-foreground">{t("playlist.playAll")}</Text>
+          </Button>
+          <Button
+            testID="playlist-shuffle"
+            accessibilityLabel={t("action.shuffle")}
+            disabled={!props.songs.length}
+            class={`flex-row items-center gap-2 rounded-full border border-border px-5 py-2.5 hover:bg-muted/70 active:bg-muted disabled:opacity-50 ${
+              isGlass() ? "bg-foreground/5" : "bg-card"
+            }`}
+            onPress={() => props.onPlay(true)}
+          >
+            <Icon name="Shuffle" size={16} color="foreground" />
+            <Text class="font-semibold text-foreground">{t("album.shufflePlay")}</Text>
+          </Button>
+          <If when={wide()}>
+            <View class="ml-2">
+              <PlaylistActions {...props} />
+            </View>
+          </If>
+        </View>
+        {/* Phones: download and more on their own centered row. */}
+        <If when={!wide()}>
+          <View class="items-center">
+            <PlaylistActions {...props} />
+          </View>
+        </If>
+      </View>
+    </View>
+  );
+}
 
 export function PlaylistPage(props: { id: string; topBar?: JSX.Element }) {
   const servers = useServers();
@@ -73,7 +224,8 @@ export function PlaylistPage(props: { id: string; topBar?: JSX.Element }) {
   }
 
   return (
-    <View class={`flex-1 ${pageBgClass()}`}>
+    <View class={`relative flex-1 ${pageBgClass()}`}>
+      <AlbumGlow coverArt={playlist()?.coverArt} />
       {/* Loading, errors and reordering keep the back bar on top; the song list scrolls it away. */}
       <If when={!playlist() || reordering()}>{props.topBar}</If>
       <If when={!data.error()} else={<ErrorState error={data.error()} onRetry={() => data.refetch()} />}>
@@ -113,64 +265,19 @@ export function PlaylistPage(props: { id: string; topBar?: JSX.Element }) {
             each={songs()}
             keyExtractor={(song, index) => `${song.id}-${index}`}
             class="flex-1"
-            contentClass="px-2 pb-4"
+            contentClass={`pb-4 ${horizontalSizeClass() === "regular" ? "px-6" : "px-3"}`}
             contentInset={floatingScrollInset()}
             scrollbarInset={floatingScrollInset()}
             header={
               <View>
-              <View class="-mx-2">{props.topBar}</View>
-              <View class="items-center gap-2 p-4">
-                <Cover id={playlist()!.coverArt} size={600} class="size-44" />
-                <Text class="text-center text-xl font-semibold text-foreground">{playlist()!.name}</Text>
-                <If when={playlist()!.comment?.trim()}>
-                  <Text class="text-center text-sm text-muted-foreground">{playlist()!.comment!.trim()}</Text>
-                </If>
-                <Text class="text-sm text-muted-foreground">
-                  {`${t("playlist.songCount", { count: songs().length })} · ${formatTime(total())} · ${t(
-                    playlist()!.public ? "playlist.public" : "playlist.private",
-                  )}`}
-                </Text>
-                <View class="mt-2 flex-row items-center gap-2">
-                  <Button
-                    testID="playlist-play"
-                    disabled={!songs().length}
-                    class="flex-row items-center gap-2 rounded-full bg-primary px-5 py-2 active:bg-primary/90"
-                    onPress={() => playAll()}
-                  >
-                    <Icon name="Play" size={16} color="primary-foreground" filled />
-                    <Text class="font-medium text-primary-foreground">{t("playlist.playAll")}</Text>
-                  </Button>
-                  <Button
-                    accessibilityLabel={t("action.shuffle")}
-                    disabled={!songs().length}
-                    class="rounded-full border border-input p-2 active:bg-muted"
-                    onPress={() => playAll(true)}
-                  >
-                    <Icon name="Shuffle" size={18} />
-                  </Button>
-                  <DownloadAllButton songs={songs()} />
-                  <If when={editable()}>
-                    <Dropdown
-                      testID="playlist-menu"
-                      accessibilityLabel={t("action.more")}
-                      class="rounded-full border border-input p-2 active:bg-muted"
-                      entries={[
-                        { id: "edit", label: t("playlist.edit"), icon: "Pencil" },
-                        ...(songs().length > 1 ? [{ id: "reorder", label: t("playlist.reorder"), icon: "GripVertical" as const }] : []),
-                        "separator",
-                        { id: "delete", label: t("playlist.delete.action"), icon: "Trash2", destructive: true },
-                      ]}
-                      onSelect={(id) => {
-                        if (id === "edit") playlists.openEdit(playlist()!);
-                        else if (id === "reorder") reordering.set(true);
-                        else playlists.openDelete(playlist()!);
-                      }}
-                    >
-                      <Icon name="Ellipsis" size={18} />
-                    </Dropdown>
-                  </If>
-                </View>
-              </View>
+                <View class={horizontalSizeClass() === "regular" ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
+                <PlaylistHeader
+                  playlist={playlist()!}
+                  songs={songs()}
+                  editable={editable()}
+                  onPlay={playAll}
+                  onReorder={() => reordering.set(true)}
+                />
               </View>
             }
             empty={<EmptyState icon="ListMusic" title={t("playlist.emptyTitle")} description={t("playlist.emptyHint")} />}
