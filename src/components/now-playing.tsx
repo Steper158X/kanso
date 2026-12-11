@@ -7,6 +7,7 @@ import { TrackMenu } from "./track-menu";
 import { LikeButton } from "./track-row";
 import { t } from "../i18n";
 import { useCoverColor } from "../lib/cover-color";
+import { glassPanelStyle, isGlass } from "../lib/glass";
 import { formatTime } from "../lib/format";
 import type { Lyrics } from "../lib/types";
 import { fetchLrclib } from "../lib/lrclib";
@@ -14,7 +15,7 @@ import { fetchNetease } from "../lib/netease";
 import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../player/lyrics";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
-import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, phoneticLyrics } from "../state/settings";
+import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
 import { Cover, coverSource } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
@@ -507,6 +508,103 @@ function NowPlayingBackdrop(props: { coverArt?: string; blur: number; saturate: 
   );
 }
 
+/** A dark shade of the artwork's main color, which the "big cover" style fades the artwork into. */
+function useCoverShade(coverArt: () => string | undefined) {
+  const color = useCoverColor(coverArt);
+  return (alpha: number) => {
+    const rgb = color() ?? { r: 80, g: 80, b: 80 };
+    return `rgba(${Math.round(rgb.r * 0.2)}, ${Math.round(rgb.g * 0.2)}, ${Math.round(rgb.b * 0.2)}, ${alpha})`;
+  };
+}
+
+/**
+ * Fades over the artwork are steep near the edge: the Windows renderer blends in linear light, where
+ * a half-opaque shade hides far less than half of the image. Gradients do the fade since masks are
+ * not drawn on Windows.
+ */
+const BOTTOM_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 30%)";
+
+/**
+ * The "big cover" style: the artwork, a square taller than the player. Alone it sits in the middle
+ * and fades out in a circle; beside the lyrics or the queue (`aside`) it slides to the left and fades
+ * into the shade on the right, where they sit. One image moves between the two, so the change glides.
+ */
+function BigCover(props: { coverArt?: string; aside: boolean; width: number; height: number }) {
+  const shade = useCoverShade(() => props.coverArt);
+  const side = () => Math.round(props.height * 1.3);
+  /**
+   * Aside, the square shrinks to cover the left 55% of the player (and its height), its left edge on
+   * the window's.
+   */
+  const asideScale = () => Math.max(props.width * 0.55, props.height) / side();
+  const transform = () => {
+    if (!props.aside) return [{ translateX: 0 }, { scale: 1 }];
+    const scale = asideScale();
+    // A few px past the window's edge, so the image's own edge never shows there.
+    return [{ translateX: Math.round((side() * scale) / 2 - props.width / 2 - 4) }, { scale }];
+  };
+  /** No glide until the player is measured, so it does not slide in from a zero size. */
+  const ready = signal(false);
+  effect(() => {
+    if (ready() || !props.width || !props.height) return;
+    const timer = setTimeout(() => ready.set(true), 50);
+    return () => clearTimeout(timer);
+  });
+  const glide = (property: "transform" | "opacity"): ViewStyle => ({
+    transitionProperty: ready() ? property : "none",
+    transitionDuration: GLIDE_MS,
+    transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+  });
+  // A circle's 100% is the square's corner; its sides are at about 71%, where the fade ends.
+  const circle = () =>
+    `radial-gradient(circle, ${shade(0)} 36%, ${shade(0.6)} 50%, ${shade(0.9)} 61%, ${shade(1)} 70%)`;
+  const right = () =>
+    `linear-gradient(to right, ${shade(0)} 10%, ${shade(0.6)} 24%, ${shade(0.9)} 36%, ${shade(1)} 50%)`;
+  return (
+    <View testID="now-playing-big-cover" class="absolute inset-0" style={{ pointerEvents: "none", backgroundColor: shade(1) }}>
+      <View
+        class="absolute"
+        style={{
+          width: side(),
+          height: side(),
+          left: (props.width - side()) / 2,
+          top: (props.height - side()) / 2,
+          transform: transform(),
+          ...glide("transform"),
+        }}
+      >
+        <If when={coverSource(props.coverArt, 800)}>
+          <Image src={coverSource(props.coverArt, 800)} class="size-full" style={{ objectFit: "cover" }} />
+        </If>
+        {/* A little past the image, whose own edge would otherwise show as a bright line. */}
+        <View
+          class="absolute"
+          style={{
+            top: -4,
+            right: -4,
+            bottom: -4,
+            left: -4,
+            backgroundImage: circle(),
+            opacity: props.aside ? 0 : 1,
+            ...glide("opacity"),
+          }}
+        />
+      </View>
+      <View
+        testID="now-playing-cover-aside"
+        class="absolute inset-0"
+        style={{ backgroundImage: right(), opacity: props.aside ? 1 : 0, ...glide("opacity") }}
+      />
+      <View class="absolute inset-0" style={{ backgroundImage: BOTTOM_FADE }} />
+    </View>
+  );
+}
+
+/** How long the big cover takes to move between the middle and the left, in ms. */
+const GLIDE_MS = 650;
+/** How far the big-cover title sits from the left edge of the player's content, beside the lyrics. */
+const TITLE_INSET = 32;
+
 /** What the desktop full-screen player shows beside the artwork. */
 export const nowPlayingPanel = signal<Panel>("cover");
 
@@ -765,11 +863,35 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
     player.setNowPlayingOpen(false);
     player.setLyricsOpen(false);
   };
+  const bigCover = () => nowPlayingStyle() === "cover";
+  /** The big-cover style with lyrics or the queue open: the artwork fills the left side. */
+  const wall = () => bigCover() && panel() !== "cover";
+  /**
+   * `backed`: over the big cover, on a plate that fits the text so it reads on any artwork: frosted
+   * glass in the Liquid Glass style, a soft dark one otherwise.
+   */
+  const title = (box: string, align: string, backed = false) => (
+    <View
+      class={`gap-1.5 ${
+        backed ? `max-w-full overflow-hidden rounded-2xl px-5 py-3 ${isGlass() ? "border" : "bg-black/45"}` : "w-full"
+      } ${box}`}
+      style={backed ? glassPanelStyle() : undefined}
+    >
+      <Text class={`line-clamp-1 text-3xl font-bold text-foreground ${align}`}>{player.current()?.title ?? ""}</Text>
+      <Text class={`line-clamp-1 text-base text-muted-foreground ${align}`}>
+        {[player.current()?.artist, player.current()?.album].filter(Boolean).join(" · ")}
+      </Text>
+    </View>
+  );
 
   // Slide up on open, down on close: stay mounted until the closing slide ends.
   const mounted = signal(false);
   const shown = signal(false);
   const height = signal(0);
+  const width = signal(0);
+  /** The content area's width and the big-cover title's, to slide the title between middle and left. */
+  const areaWidth = signal(0);
+  const titleWidth = signal(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const open = player.nowPlayingOpen();
@@ -791,7 +913,10 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
         testID="now-playing"
         accessibilityLabel={t("player.nowPlaying")}
         class="absolute inset-0 z-[5] overflow-hidden bg-background"
-        onLayout={({ bounds }) => height.set(Math.round(bounds.size.height))}
+        onLayout={({ bounds }) => {
+          height.set(Math.round(bounds.size.height));
+          width.set(Math.round(bounds.size.width));
+        }}
         style={{
           transform: [{ translateY: shown() ? 0 : offset() }],
           pointerEvents: shown() ? "auto" : "none",
@@ -801,14 +926,23 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
         }}
       >
         <NowPlayingBackdrop coverArt={player.current()?.coverArt} blur={80} saturate={140} scale={1.4} dim="bg-black/55" />
+        <If when={bigCover()}>
+          <BigCover coverArt={player.current()?.coverArt} aside={panel() !== "cover"} width={width()} height={height()} />
+        </If>
 
         <View class="flex-1" style={{ paddingBottom: props.bottomInset ?? 0 }}>
           <View class="flex-row justify-end px-3 pt-3">
             <IconButton testID="now-playing-close" icon="ChevronDown" size={22} label={t("action.close")} onPress={close} />
           </View>
 
-          <View class="min-h-0 flex-1 items-center justify-center px-8">
-            <If when={panel() === "cover"}>
+          <View
+            class="min-h-0 flex-1 items-center justify-center px-8"
+            onLayout={({ bounds }) => areaWidth.set(Math.round(bounds.size.width))}
+          >
+            <If when={panel() === "cover" && bigCover()}>
+              <View class="min-h-0 w-full flex-1" />
+            </If>
+            <If when={panel() === "cover" && !bigCover()}>
               <Animate
                 motion={enterFrom({ scale: 0.94 })}
                 replayOn={() => player.current()?.id}
@@ -820,12 +954,7 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                       <View style={{ width: side, height: side }}>
                         <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
                       </View>
-                      <View class="w-full max-w-[40rem] items-center gap-1.5">
-                        <Text class="line-clamp-1 text-center text-3xl font-bold text-foreground">{player.current()?.title ?? ""}</Text>
-                        <Text class="line-clamp-1 text-center text-base text-muted-foreground">
-                          {[player.current()?.artist, player.current()?.album].filter(Boolean).join(" · ")}
-                        </Text>
-                      </View>
+                      {title("max-w-[40rem] items-center", "text-center")}
                     </View>
                   )}
                 </FitSquare>
@@ -833,24 +962,27 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
             </If>
             <If when={panel() !== "cover"}>
               <View class="min-h-0 w-full flex-1 flex-row">
-                <View class="min-w-0 flex-1 items-center justify-center gap-6 px-6 pb-4">
-                  <FitSquare max={416} reserve={110}>
-                    {(side) => (
-                      <View class="w-full items-center gap-6">
-                        <View style={{ width: side, height: side }}>
-                          <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
-                        </View>
-                        <View class="w-full max-w-[30rem] items-center gap-1.5">
-                          <Text class="line-clamp-1 text-center text-3xl font-bold text-foreground">{player.current()?.title ?? ""}</Text>
-                          <Text class="line-clamp-1 text-center text-base text-muted-foreground">
-                            {[player.current()?.artist, player.current()?.album].filter(Boolean).join(" · ")}
-                          </Text>
-                        </View>
-                      </View>
-                    )}
-                  </FitSquare>
-                </View>
-                <View class="min-w-0 flex-1 px-6">
+                <If
+                  when={wall()}
+                  else={
+                    <View class="min-w-0 flex-1 items-center justify-center gap-6 px-6 pb-4">
+                      <FitSquare max={416} reserve={110}>
+                        {(side) => (
+                          <View class="w-full items-center gap-6">
+                            <View style={{ width: side, height: side }}>
+                              <Cover id={player.current()?.coverArt} size={800} class="size-full rounded-xl shadow-2xl" />
+                            </View>
+                            {title("max-w-[30rem] items-center", "text-center")}
+                          </View>
+                        )}
+                      </FitSquare>
+                    </View>
+                  }
+                >
+                  {/* The artwork is the wall behind this side, with the title gliding over it. */}
+                  <View class="min-w-0 flex-1" />
+                </If>
+                <View class={`min-w-0 px-6 ${wall() ? "flex-[1.2]" : "flex-1"}`}>
                   <If when={panel() === "lyrics"}>
                     <Animate motion={enterFrom({ x: 40 })} class="min-h-0 w-full flex-1">
                       <LyricsView large />
@@ -862,6 +994,23 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                     </Animate>
                   </If>
                 </View>
+              </View>
+            </If>
+            <If when={bigCover()}>
+              {/* One title that moves with the artwork: under it in the middle, at its foot aside. */}
+              <View
+                testID="now-playing-big-title"
+                class="absolute bottom-6"
+                onLayout={({ bounds }) => titleWidth.set(Math.round(bounds.size.width))}
+                style={{
+                  left: TITLE_INSET,
+                  transform: [{ translateX: wall() ? 0 : Math.round((areaWidth() - titleWidth()) / 2 - TITLE_INSET) }],
+                  transitionProperty: titleWidth() ? "transform" : "none",
+                  transitionDuration: GLIDE_MS,
+                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                {title("max-w-[30rem] items-center", "text-center", true)}
               </View>
             </If>
           </View>

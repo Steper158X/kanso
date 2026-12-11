@@ -49,6 +49,8 @@ export type TrackSize = "small" | "medium" | "large";
 export type UiStyle = "standard" | "glass";
 /** Whether Liquid Glass is available on this platform (disabled on Linux while GTK 4 lacks backdrop blur). */
 export const glassSupported = () => platform.os !== "linux";
+/** How the desktop full-screen player shows the artwork: framed beside the lyrics, or filling the left side. */
+export type NowPlayingStyle = "classic" | "cover";
 /** Blur of synced lyric lines around the one being sung. */
 export type LyricsBlur = "off" | "soft" | "strong";
 /** How the albums page loads more: numbered pages, or appending on scroll. */
@@ -182,6 +184,7 @@ export const sideLyrics = setting("sideLyrics", false, optIn);
 /** Accent bar on the left of the lyric line being sung. */
 export const lyricsLineMarker = setting("lyricsLineMarker", false, optIn);
 export const visualizer = setting("visualizer", false, optIn);
+export const nowPlayingStyle = setting<NowPlayingStyle>("nowPlayingStyle", "classic", oneOf(["classic", "cover"] as const));
 /** Where downloads go; empty means the default folder. */
 export const downloadDir = setting("downloadDir", "", text);
 /** Play a downloaded copy instead of streaming when one exists. */

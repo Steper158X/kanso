@@ -40,6 +40,7 @@ import {
   neteaseLyrics,
   phoneticLyrics,
   lyricsBlur,
+  nowPlayingStyle,
   lyricsBlurSmooth,
   sideLyrics,
   scrobble,
@@ -59,6 +60,7 @@ import {
   type Accent,
   type Font,
   type LyricsBlur,
+  type NowPlayingStyle,
   type PlayerLayout,
   type StreamFormat,
   type Theme,
@@ -556,6 +558,21 @@ function AppearanceGroup() {
               options={[
                 { value: "docked", label: t("settings.playerLayout.docked") },
                 { value: "floating", label: t("settings.playerLayout.floating") },
+              ]}
+            />
+          </View>
+          <View class="gap-2 py-3">
+            <View class="gap-0.5 px-3">
+              <Text class="text-foreground">{t("settings.nowPlayingStyle")}</Text>
+              <Text class="text-xs text-muted-foreground">{t("settings.nowPlayingStyleHint")}</Text>
+            </View>
+            <Segmented<NowPlayingStyle>
+              testID="settings-now-playing-style"
+              value={nowPlayingStyle()}
+              onChange={(value) => nowPlayingStyle.set(value)}
+              options={[
+                { value: "classic", label: t("settings.nowPlayingStyle.classic") },
+                { value: "cover", label: t("settings.nowPlayingStyle.cover") },
               ]}
             />
           </View>

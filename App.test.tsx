@@ -225,3 +225,32 @@ test("NetEase lyrics light up word by word when only it is turned on", async () 
   const color = (text: string) => app.spanStyle(`id:now-playing >> text:${text}`).color;
   expect(color("world")).not.toBe(color("Hello "));
 }, 30000);
+
+test("big cover style fills the left side beside the lyrics, and centers the artwork without them", async () => {
+  const app = await open("./App.tsx", {
+    network,
+    width: 1280,
+    height: 800,
+    storage: { "kanso:nowPlayingStyle": "\"cover\"" },
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:newest-album-al1");
+  await app.press("id:newest-album-al1");
+  await app.press("id:song-s1");
+  await app.press("id:player-open");
+  await app.waitFor("id:now-playing-big-cover");
+  const aside = () => app.viewStyle("id:now-playing-cover-aside")?.opacity;
+  expect(aside()).toBe(0);
+
+  await app.press("id:now-playing-lyrics");
+  await app.waitFor("text:音楽が好き");
+  expect(aside()).toBe(1);
+
+  await app.press("id:now-playing-lyrics");
+  await app.waitUntil(() => aside() === 0);
+  expect(app.shows("id:now-playing-big-cover")).toBe(true);
+});
