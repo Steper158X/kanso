@@ -19,6 +19,7 @@ import {
   glassPopoverStyle,
   glassSidebarStyle,
   isGlass,
+  pageBgClass,
 } from "./lib/glass";
 import { fadeSlideStyle, presence } from "./lib/motion";
 import { installRomanizers } from "./lib/romanizers";
@@ -192,7 +193,8 @@ function Library(props: { reportGlowCover?: (route: Route, coverArt: string | un
       <NavStack testID="nav" state={nav} class="flex-1" style={{ backgroundColor: "transparent" }}>
         {(route, index) => (
           <NavPage title={title(route)} headerVisible={false} style={{ backgroundColor: "transparent" }}>
-            <View class="flex-1">
+            {/* The header row sits outside the page, so the wrapper carries the page background behind it too. */}
+            <View class={`flex-1 ${pageBgClass()}`}>
               {/* Detail pages take the bar into their content, so their artwork glow starts at the top edge. */}
               <If
                 when={INLINE_BAR.includes(route.name)}
