@@ -189,13 +189,29 @@ function Library(props: { reportGlowCover?: (route: Route, coverArt: string | un
         {(route, index) => (
           <NavPage title={title(route)} headerVisible={false} style={{ backgroundColor: "transparent" }}>
             <View class="flex-1">
-              <PageHeader
-                belowStatusBar
-                title={title(route)}
-                onBack={index() > 0 ? () => nav.pop() : undefined}
-                action={headerAction(route)}
-              />
-              <Page route={route} reportGlowCover={reportGlowCover(() => route)} />
+              {/* Detail pages take the bar into their content, so their artwork glow starts at the top edge. */}
+              <If
+                when={INLINE_BAR.includes(route.name)}
+                else={
+                  <>
+                    <PageHeader
+                      belowStatusBar
+                      title={title(route)}
+                      onBack={index() > 0 ? () => nav.pop() : undefined}
+                      action={headerAction(route)}
+                    />
+                    <Page route={route} reportGlowCover={reportGlowCover(() => route)} />
+                  </>
+                }
+              >
+                <Page
+                  route={route}
+                  reportGlowCover={reportGlowCover(() => route)}
+                  topBar={
+                    <PageHeader belowStatusBar title={title(route)} onBack={index() > 0 ? () => nav.pop() : undefined} />
+                  }
+                />
+              </If>
             </View>
           </NavPage>
         )}
