@@ -45,7 +45,7 @@ and your server.
 
 ## Why Kanso
 
-|                             |                                                                                      |
+| Feature                     | What you get                                                                         |
 | --------------------------- | ------------------------------------------------------------------------------------ |
 | 🎵 **Your own server**      | Navidrome or any Subsonic / OpenSubsonic server. Save several and switch any time.   |
 | ⬇️ **Offline listening**    | Download songs, albums and playlists and keep playing them with no connection.       |
