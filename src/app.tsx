@@ -26,7 +26,7 @@ import { useNav, type Route } from "./navigation";
 import { connectDiscordPresence } from "./player/discord-presence";
 import { connectMediaControls } from "./player/media-session";
 import { usePlayer } from "./player/store";
-import { AlbumPage } from "./routes/album";
+import { AlbumGlow, AlbumPage, type ReportGlowCover } from "./routes/album";
 import { AlbumsPage } from "./routes/albums";
 import { ArtistPage } from "./routes/artist";
 import { ArtistsPage } from "./routes/artists";
@@ -143,13 +143,13 @@ const INLINE_BAR: Route["name"][] = ["album", "artist", "playlist"];
 /** Pages that draw their own title row (big title with actions beside it) in place of the bar. */
 const OWN_TITLE: Route["name"][] = ["artists", "genres", "playlists"];
 
-function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle }) {
+function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle; reportGlowCover?: ReportGlowCover }) {
   const route = props.route;
   switch (route.name) {
     case "home":
       return <HomePage />;
     case "album":
-      return <AlbumPage id={route.id} topBar={props.topBar} />;
+      return <AlbumPage id={route.id} topBar={props.topBar} reportGlowCover={props.reportGlowCover} />;
     case "albums":
       return <AlbumsPage type={route.type} />;
     case "artist":
@@ -159,7 +159,7 @@ function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle }
     case "playlists":
       return <PlaylistsPage ownTitle={props.ownTitle} />;
     case "playlist":
-      return <PlaylistPage id={route.id} topBar={props.topBar} />;
+      return <PlaylistPage id={route.id} topBar={props.topBar} reportGlowCover={props.reportGlowCover} />;
     case "search":
       return <SearchPage />;
     case "favorites":
@@ -177,8 +177,10 @@ function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle }
   }
 }
 
-function Library() {
+function Library(props: { reportGlowCover?: (route: Route, coverArt: string | undefined) => void }) {
   const nav = useNav();
+  const reportGlowCover = (route: () => Route): ReportGlowCover | undefined =>
+    props.reportGlowCover && ((coverArt) => props.reportGlowCover?.(route(), coverArt));
   if (ANDROID) {
     // The system header leaves the content under the status bar here, so the
     // page draws its own header below it, as on the desktops.
@@ -193,7 +195,7 @@ function Library() {
                 onBack={index() > 0 ? () => nav.pop() : undefined}
                 action={headerAction(route)}
               />
-              <Page route={route} />
+              <Page route={route} reportGlowCover={reportGlowCover(() => route)} />
             </View>
           </NavPage>
         )}
@@ -211,7 +213,7 @@ function Library() {
             style={{ backgroundColor: "transparent" }}
             header={<PageHeader title={title(route)} onBack={index() > 0 ? () => nav.pop() : undefined} action={headerAction(route)} />}
           >
-            <Page route={route} />
+            <Page route={route} reportGlowCover={reportGlowCover(() => route)} />
           </NavPage>
         )}
       </NavStack>
@@ -246,6 +248,7 @@ function Library() {
               >
                 <Page
                   route={route()}
+                  reportGlowCover={reportGlowCover(route)}
                   topBar={<PageHeader title={title(route())} onBack={index() > 0 ? () => nav.pop() : undefined} />}
                 />
               </If>
@@ -499,6 +502,33 @@ function WindowHeader() {
   );
 }
 
+function WideLibrary() {
+  const nav = useNav();
+  const activeRoute = () => nav.routes().at(-1);
+  const glow = signal<{ route: Route; coverArt?: string }>();
+  const coverArt = () => {
+    const current = glow();
+    return current?.route === activeRoute() ? current?.coverArt : undefined;
+  };
+  function reportGlowCover(route: Route, coverArt: string | undefined) {
+    // A hidden page can still finish loading; only the active one lights the shell.
+    if (route === activeRoute()) glow.set({ route, coverArt });
+  }
+  return (
+    <View class="relative flex-1 overflow-hidden">
+      <If when={isGlass() && (activeRoute()?.name === "album" || activeRoute()?.name === "playlist")}>
+        <AlbumGlow coverArt={coverArt()} />
+      </If>
+      <View class="flex-1 flex-row">
+        <Sidebar />
+        <Library reportGlowCover={reportGlowCover} />
+        <QueuePanel />
+      </View>
+      <NowPlayingPane bottomInset={playerBarSpace()} />
+    </View>
+  );
+}
+
 export function App() {
   const servers = useServers();
   const player = usePlayer();
@@ -532,14 +562,7 @@ export function App() {
         <If when={servers.client()} else={<SetupPage />}>
           <View class="relative flex-1">
             <If when={wide()} else={<Library />}>
-              <View class="relative flex-1 overflow-hidden">
-                <View class="flex-1 flex-row">
-                  <Sidebar />
-                  <Library />
-                  <QueuePanel />
-                </View>
-                <NowPlayingPane bottomInset={playerBarSpace()} />
-              </View>
+              <WideLibrary />
             </If>
             <PlayerBar />
           </View>

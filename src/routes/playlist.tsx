@@ -16,7 +16,7 @@ import { useDownloads } from "../state/downloads";
 import { usePlaylists } from "../state/playlists";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
-import { ActionIcon, AlbumGlow, CoverViewer, Dot, longTime } from "./album";
+import { ActionIcon, CoverViewer, DetailGlow, Dot, longTime, type ReportGlowCover } from "./album";
 
 /** Download, more (queue, add to, and for its owner edit, reorder, delete) of a playlist. */
 function PlaylistActions(props: { playlist: Playlist; songs: Song[]; editable: boolean; onReorder: () => void }) {
@@ -168,7 +168,7 @@ function PlaylistHeader(props: {
   );
 }
 
-export function PlaylistPage(props: { id: string; topBar?: JSX.Element }) {
+export function PlaylistPage(props: { id: string; topBar?: JSX.Element; reportGlowCover?: ReportGlowCover }) {
   const servers = useServers();
   const playlists = usePlaylists();
   const player = usePlayer();
@@ -225,7 +225,7 @@ export function PlaylistPage(props: { id: string; topBar?: JSX.Element }) {
 
   return (
     <View class={`relative flex-1 ${pageBgClass()}`}>
-      <AlbumGlow coverArt={playlist()?.coverArt} />
+      <DetailGlow coverArt={playlist()?.coverArt} reportGlowCover={props.reportGlowCover} />
       {/* Loading, errors and reordering keep the back bar on top; the song list scrolls it away. */}
       <If when={!playlist() || reordering()}>{props.topBar}</If>
       <If when={!data.error()} else={<ErrorState error={data.error()} onRetry={() => data.refetch()} />}>

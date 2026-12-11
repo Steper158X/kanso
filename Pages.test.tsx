@@ -355,6 +355,7 @@ test("home header shows server name, album header shows back icon only, and Liqu
   await app.waitFor("id:album-songs >> text:Blue Album");
   expect(app.shows("id:page-header >> id:nav-back")).toBe(true);
   expect(app.shows("id:page-header >> text:Blue Album")).toBe(false);
+  expect(app.layout("id:album-glow")?.x).toBe(app.layout("id:nav")!.x);
 
   await app.press("id:nav-back");
   await app.waitFor("id:home");
@@ -369,6 +370,18 @@ test("home header shows server name, album header shows back icon only, and Liqu
   expect(app.viewStyle("id:nav")?.backgroundColor).toBeFalsy();
   expect(app.viewStyle("id:page-header")?.backgroundColor).toBeFalsy();
   expect(app.viewStyle("id:home")?.backgroundColor).toBeFalsy();
+
+  await app.press("id:newest-album-al1");
+  await app.waitFor("id:album-songs >> text:Blue Album");
+  const glow = app.layout("id:album-glow")!;
+  const nav = app.layout("id:nav")!;
+  expect(glow.x).toBeLessThan(app.layout("id:side-home")!.x);
+  expect(glow.y).toBe(nav.y);
+  expect(glow.x + glow.width).toBe(nav.x + nav.width);
+
+  await app.press("id:nav-back");
+  await app.waitFor("id:home");
+  expect(app.layout("id:album-glow")).toBeNull();
 });
 
 test("switches player bar between docked and floating layout", async () => {

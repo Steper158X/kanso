@@ -1,4 +1,4 @@
-import { horizontalSizeClass, Image, List, resource, signal, Text, View, windowSize, type JSX } from "nsh";
+import { effect, horizontalSizeClass, Image, List, resource, signal, Text, View, windowSize, type JSX } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "../components/button";
 import { Cover, coverSource } from "../components/cover";
@@ -325,7 +325,19 @@ export function AlbumGlow(props: { coverArt?: string }) {
   );
 }
 
-export function AlbumPage(props: { id: string; topBar?: JSX.Element }) {
+export type ReportGlowCover = (coverArt: string | undefined) => void;
+
+/** Wide Liquid Glass renders this glow behind both panes rather than inside the detail pane. */
+export function DetailGlow(props: { coverArt?: string; reportGlowCover?: ReportGlowCover }) {
+  effect(() => props.reportGlowCover?.(props.coverArt));
+  return (
+    <If when={!props.reportGlowCover || !isGlass()}>
+      <AlbumGlow coverArt={props.coverArt} />
+    </If>
+  );
+}
+
+export function AlbumPage(props: { id: string; topBar?: JSX.Element; reportGlowCover?: ReportGlowCover }) {
   const servers = useServers();
   const player = usePlayer();
   const data = resource(
@@ -348,7 +360,7 @@ export function AlbumPage(props: { id: string; topBar?: JSX.Element }) {
   };
   return (
     <View class={`relative flex-1 ${pageBgClass()}`}>
-      <AlbumGlow coverArt={data()?.album.coverArt} />
+      <DetailGlow coverArt={data()?.album.coverArt} reportGlowCover={props.reportGlowCover} />
       <List
         testID="album-songs"
         each={items()}
