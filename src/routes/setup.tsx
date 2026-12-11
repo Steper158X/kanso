@@ -1,4 +1,5 @@
-import { horizontalSizeClass, platform, Scroll, Text, View } from "nsh";
+import { platform, Scroll, Text, View } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Select } from "nsh/base";
 import { Icon } from "../components/icon";
 import { KansoMark } from "../components/kanso-mark";
@@ -85,7 +86,7 @@ function LanguageSelect() {
 export function SetupPage() {
   const servers = useServers();
   // Phones get the card edge to edge; wider windows float it in the middle.
-  const compact = () => horizontalSizeClass() !== "regular";
+  const compact = () => !wideLayout();
   const surface = () => (isGlass() ? "" : "bg-card/90");
   const cardClass = () =>
     compact()

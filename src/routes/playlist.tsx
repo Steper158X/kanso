@@ -1,4 +1,5 @@
-import { effect, horizontalSizeClass, List, resource, signal, Text, View, type JSX } from "nsh";
+import { effect, List, resource, signal, Text, View, type JSX } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Button } from "../components/button";
 import { EmptyState, ErrorState, Loading } from "../components/common";
 import { Cover } from "../components/cover";
@@ -78,7 +79,7 @@ function PlaylistHeader(props: {
   onPlay: (shuffle: boolean) => void;
   onReorder: () => void;
 }) {
-  const wide = () => horizontalSizeClass() === "regular";
+  const wide = wideLayout;
   const viewing = signal(false);
   const duration = () => props.songs.reduce((sum, song) => sum + (song.duration ?? 0), 0);
   const meta = () => {
@@ -265,12 +266,12 @@ export function PlaylistPage(props: { id: string; topBar?: JSX.Element; reportGl
             each={songs()}
             keyExtractor={(song, index) => `${song.id}-${index}`}
             class="flex-1"
-            contentClass={`pb-4 ${horizontalSizeClass() === "regular" ? "px-6" : "px-3"}`}
+            contentClass={`pb-4 ${wideLayout() ? "px-6" : "px-3"}`}
             contentInset={floatingScrollInset()}
             scrollbarInset={floatingScrollInset()}
             header={
               <View>
-                <View class={horizontalSizeClass() === "regular" ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
+                <View class={wideLayout() ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
                 <PlaylistHeader
                   playlist={playlist()!}
                   songs={songs()}

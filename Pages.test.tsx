@@ -100,7 +100,7 @@ test("All search results use two columns only when there is enough room", async 
   expect(albums.y).toBe(songs.y);
   expect(artist.y).toBeGreaterThanOrEqual(Math.max(songs.y + songs.height, albums.y + albums.height));
 
-  await app.setViewport(800, 800);
+  await app.setViewport(850, 800);
   const stackedSongs = app.layout("id:search-preview-songs")!;
   const stackedAlbums = app.layout("id:search-preview-albums")!;
   expect(stackedAlbums.x).toBe(stackedSongs.x);

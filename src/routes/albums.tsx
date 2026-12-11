@@ -1,4 +1,5 @@
-import { horizontalSizeClass, List, signal, View } from "nsh";
+import { List, signal, View } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { AlbumTile, EmptyState, ErrorState, Loading } from "../components/common";
 import { floatingScrollInset } from "../components/player-bar";
 import { t } from "../i18n";
@@ -35,7 +36,7 @@ export function AlbumsPage(props: { type: AlbumListType }) {
 
   /** As many columns as fit tiles about 160px wide (at least two). */
   const width = signal(0);
-  const wide = () => horizontalSizeClass() === "regular";
+  const wide = wideLayout;
   const inset = () => (wide() ? 28 : 12);
   const columns = () => Math.max(2, Math.floor((width() - inset() * 2 + 8) / (160 + 8)));
   return (

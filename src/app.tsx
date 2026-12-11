@@ -1,4 +1,5 @@
-import { effect, horizontalSizeClass, Image, keymap, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
+import { effect, Image, keymap, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
+import { wideLayout } from "./lib/layout";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
 import { pageInsetClass, type OwnTitle } from "./components/common";
@@ -499,7 +500,7 @@ function QueuePanel() {
   );
 }
 
-const wide = () => horizontalSizeClass() === "regular";
+const wide = wideLayout;
 
 function WindowHeader() {
   const win = currentWindow();

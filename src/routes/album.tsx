@@ -1,4 +1,5 @@
-import { effect, horizontalSizeClass, Image, List, resource, signal, Text, View, windowSize, type JSX } from "nsh";
+import { effect, Image, List, resource, signal, Text, View, windowSize, type JSX } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Dialog } from "nsh/base";
 import { Button } from "../components/button";
 import { Cover, coverSource } from "../components/cover";
@@ -200,7 +201,7 @@ export function CoverViewer(props: { open: boolean; coverArt?: string; title: st
 
 function AlbumHeader(props: { album?: Album; songs: Song[]; discs: number }) {
   const player = usePlayer();
-  const wide = () => horizontalSizeClass() === "regular";
+  const wide = wideLayout;
   const album = () => props.album;
   const viewing = signal(false);
   const duration = () => album()?.duration ?? props.songs.reduce((sum, song) => sum + (song.duration ?? 0), 0);
@@ -315,7 +316,7 @@ export function AlbumGlow(props: { coverArt?: string }) {
       testID="album-glow"
       class="absolute inset-x-0 top-0"
       style={{
-        height: horizontalSizeClass() === "regular" ? 560 : 440,
+        height: wideLayout() ? 560 : 440,
         backgroundImage: gradient(),
         opacity: gradient() ? 1 : 0,
         pointerEvents: "none",
@@ -367,12 +368,12 @@ export function AlbumPage(props: { id: string; topBar?: JSX.Element; reportGlowC
         each={items()}
         keyExtractor={(item) => (item.kind === "disc" ? `disc-${item.disc}` : item.song.id)}
         class="flex-1"
-        contentClass={`pb-4 ${horizontalSizeClass() === "regular" ? "px-6" : "px-3"}`}
+        contentClass={`pb-4 ${wideLayout() ? "px-6" : "px-3"}`}
         contentInset={floatingScrollInset()}
         scrollbarInset={floatingScrollInset()}
         header={
           <View>
-            <View class={horizontalSizeClass() === "regular" ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
+            <View class={wideLayout() ? "-mx-6" : "-mx-3"}>{props.topBar}</View>
             <AlbumHeader album={data()?.album} songs={songs()} discs={discs()} />
           </View>
         }

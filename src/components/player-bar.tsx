@@ -1,4 +1,5 @@
-import { horizontalSizeClass, platform, signal, Text, View, windowSize, type ViewStyle } from "nsh";
+import { platform, signal, Text, View, windowSize, type ViewStyle } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Button } from "./button";
 import { t } from "../i18n";
 import { formatTime } from "../lib/format";
@@ -20,7 +21,7 @@ const measuredFloatingHeight = signal(0);
 /** Vertical space reserved for a floating player bar (its height plus top/bottom gaps). */
 export function playerBarSpace(): number {
   if (!usePlayer().current() || playerLayout() !== "floating") return 0;
-  const regular = horizontalSizeClass() === "regular";
+  const regular = wideLayout();
   const gap = regular ? 12 : 8;
   return (measuredFloatingHeight() || (regular ? 88 : 66)) + gap * 2;
 }
@@ -66,7 +67,7 @@ export function PlayerBar() {
   const likeBusy = signal(false);
 
   const floating = () => playerLayout() === "floating";
-  const regular = () => horizontalSizeClass() === "regular";
+  const regular = () => wideLayout();
   const track = () => player.current();
   const duration = () => player.duration() || track()?.duration || 0;
   const position = () => drag() ?? player.position();

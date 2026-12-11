@@ -8,7 +8,7 @@ import { useDownloads } from "../state/downloads";
 import { Cover } from "./cover";
 import { Icon } from "./icon";
 import { ContextDropdown } from "./dropdown";
-import { toggleStar, TrackMenu, trackMenu } from "./track-menu";
+import { toggleStar, trackMenu } from "./track-menu";
 
 /** The song's artists as one line, as StepUnder's phones showed them. */
 export function artistLine(song: Song) {
@@ -16,7 +16,7 @@ export function artistLine(song: Song) {
   return names.length ? names.join(", ") : (song.artist ?? t("common.unknownArtist"));
 }
 
-export function LikeButton(props: { song: Song; size?: number }) {
+export function LikeButton(props: { song: Song; size?: number; class?: string }) {
   const player = usePlayer();
   const busy = signal(false);
   const starred = () => player.isStarred(props.song);
@@ -26,7 +26,7 @@ export function LikeButton(props: { song: Song; size?: number }) {
       accessibilityLabel={t(starred() ? "action.unlike" : "action.like")}
       selected={starred()}
       busy={busy()}
-      class="rounded-(--radius) p-2 active:bg-muted"
+      class={props.class ?? "rounded-(--radius) p-2 active:bg-muted"}
       onPress={() => {
         busy.set(true);
         void toggleStar(props.song).finally(() => busy.set(false));
@@ -38,8 +38,10 @@ export function LikeButton(props: { song: Song; size?: number }) {
 }
 
 /**
- * One song in a list: number or cover, title and artists, the heart, the
- * menu and the length. A press plays it (`onPlay`).
+ * One song in a list: number or cover, title and artists, and the length. The
+ * heart follows the title: always for a liked song, otherwise only while the
+ * pointer is over the row. A press plays it (`onPlay`); a right click or long
+ * press opens its menu.
  */
 export function TrackRow(props: {
   song: Song;
@@ -54,17 +56,23 @@ export function TrackRow(props: {
   const downloads = useDownloads();
   const current = () => player.isCurrent(props.song.id);
   const menu = trackMenu(props);
+  const hovered = signal(false);
   return (
     <ContextDropdown entries={menu.entries} onSelect={menu.select}>
     <View
       testID={`track-${props.song.id}`}
-      class={`flex-row items-center gap-1 rounded-(--radius) pr-1 transition-colors duration-150 hover:bg-foreground/6 ${
+      class={`rounded-(--radius) transition-colors duration-150 hover:bg-foreground/6 ${
         current() ? "bg-primary/8" : ""
       }`}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
     >
-      <Button
+      {/* The whole row plays the song; only the heart does something else. */}
+      <View
         testID={`song-${props.song.id}`}
-        class="flex-1 flex-row items-center gap-3 rounded-(--radius) px-2 py-2 active:bg-foreground/10"
+        role="button"
+        accessibilityLabel={props.song.title}
+        class="cursor-pointer flex-row items-center gap-3 rounded-(--radius) px-2 py-2 active:bg-foreground/10"
         onPress={() => props.onPlay()}
       >
         <If
@@ -85,7 +93,12 @@ export function TrackRow(props: {
           <Cover id={props.song.coverArt} size={96} class="size-11 rounded-md" />
         </If>
         <View class="flex-1">
-          <Text class={`line-clamp-1 ${current() ? "text-primary" : "text-foreground"}`}>{props.song.title}</Text>
+          <View class="flex-row items-center gap-1">
+            <Text class={`shrink line-clamp-1 ${current() ? "text-primary" : "text-foreground"}`}>{props.song.title}</Text>
+            <If when={hovered() || player.isStarred(props.song)}>
+              <LikeButton song={props.song} size={14} class="rounded-full p-0.5 active:bg-muted" />
+            </If>
+          </View>
           <View class="flex-row items-center gap-1">
             <If when={downloads.status(props.song)?.state === "done"}>
               <Icon name="ArrowDownToLine" size={12} color="primary" />
@@ -94,9 +107,7 @@ export function TrackRow(props: {
           </View>
         </View>
         <Text class="text-xs text-muted-foreground">{formatTime(props.song.duration)}</Text>
-      </Button>
-      <LikeButton song={props.song} />
-      <TrackMenu song={props.song} onPlay={props.onPlay} onRemove={props.onRemove} inAlbum={props.inAlbum} />
+      </View>
     </View>
     </ContextDropdown>
   );

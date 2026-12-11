@@ -1,4 +1,5 @@
-import { computed, createMotion, effect, horizontalSizeClass, Image, List, platform, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { computed, createMotion, effect, Image, List, platform, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Dialog } from "nsh/base";
 import { Button } from "./button";
 import { RangeSlider } from "./controls";
@@ -521,7 +522,7 @@ export function NowPlaying() {
   return (
     <Dialog
       testID="now-playing"
-      open={player.nowPlayingOpen() && horizontalSizeClass() !== "regular"}
+      open={player.nowPlayingOpen() && !wideLayout()}
       animation="slide"
       accessibilityLabel={t("player.nowPlaying")}
       onOpenChange={(event) => {

@@ -1,7 +1,8 @@
 import { DiscordPresence, Folders, type DriveSpace } from "kanso-native";
 import { formatBytes } from "../lib/format";
 import { appVersion, checkForUpdates, checkForUpdatesQuietly } from "../lib/updates";
-import { effect, horizontalSizeClass, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
+import { effect, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
@@ -539,7 +540,7 @@ function AppearanceGroup() {
         </Group>
       </If>
 
-      <If when={horizontalSizeClass() === "regular"}>
+      <If when={wideLayout()}>
         <Group title={t("settings.group.layout")}>
           <View class="gap-2 py-3">
             <View class="gap-0.5 px-3">

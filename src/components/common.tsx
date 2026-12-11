@@ -1,4 +1,5 @@
-import { horizontalSizeClass, platform, Scroll, signal, Text, View, type JSX, type ScrollRef } from "nsh";
+import { platform, Scroll, signal, Text, View, type JSX, type ScrollRef } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { Tab, Tabs } from "nsh/base";
 import { Button } from "./button";
 import { t, type MessageKey } from "../i18n";
@@ -65,7 +66,7 @@ export function Section(props: { title: string; children: JSX.Element; onMore?: 
 }
 
 /** Pages keep their content this far from the window's edges: 32px on desktop, 16px on phones. */
-export const pageWide = () => horizontalSizeClass() === "regular";
+export const pageWide = wideLayout;
 export const pageInsetClass = () => (pageWide() ? "px-8" : "px-4");
 
 /** An album in a vertical list. */

@@ -1,4 +1,5 @@
-import { horizontalSizeClass, platform, setColorScheme, setTheme, signal, type Accessor } from "nsh";
+import { platform, setColorScheme, setTheme, signal, type Accessor } from "nsh";
+import { wideLayout } from "../lib/layout";
 import { loadFont } from "../lib/fonts";
 import { buildTheme } from "../lib/theme";
 import { readSetting, writeSetting } from "../lib/storage";
@@ -194,7 +195,7 @@ export const coverCacheMaxDays = setting("coverCacheMaxDays", DEFAULT_COVER_CACH
 
 /** Phones (compact width) always use the floating bar; the saved choice applies to wider windows. */
 export const playerLayout: Accessor<PlayerLayout> = () =>
-  horizontalSizeClass() === "compact" ? "floating" : savedPlayerLayout();
+  wideLayout() ? savedPlayerLayout() : "floating";
 export const setPlayerLayout = (value: PlayerLayout) => savedPlayerLayout.set(value);
 
 export function toggleSidebar(): void {
