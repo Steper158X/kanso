@@ -76,9 +76,15 @@ function boot() {
   return booting;
 }
 
-function PageHeader(props: { title?: string; onBack?: () => void; action?: JSX.Element }) {
+/** Android draws the app edge to edge, so app-drawn tops keep clear of the status bar themselves. */
+const ANDROID = platform.os === "android";
+
+function PageHeader(props: { title?: string; onBack?: () => void; action?: JSX.Element; belowStatusBar?: boolean }) {
   return (
-    <View testID="page-header" class={`flex-row items-center gap-2 pt-3 pb-1 ${pageInsetClass()}`}>
+    <View
+      testID="page-header"
+      class={`flex-row items-center gap-2 pb-1 ${props.belowStatusBar ? "pt-[calc(env(safe-area-inset-top)+0.75rem)]" : "pt-3"} ${pageInsetClass()}`}
+    >
       <If when={props.onBack}>
         {/* Pulled left so the chevron's stroke lines up with the page's content edge. */}
         <Button
@@ -173,7 +179,28 @@ function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle }
 
 function Library() {
   const nav = useNav();
-  if (platform.os === "ios" || platform.os === "android") {
+  if (ANDROID) {
+    // The system header leaves the content under the status bar here, so the
+    // page draws its own header below it, as on the desktops.
+    return (
+      <NavStack testID="nav" state={nav} class="flex-1" style={{ backgroundColor: "transparent" }}>
+        {(route, index) => (
+          <NavPage title={title(route)} headerVisible={false} style={{ backgroundColor: "transparent" }}>
+            <View class="flex-1">
+              <PageHeader
+                belowStatusBar
+                title={title(route)}
+                onBack={index() > 0 ? () => nav.pop() : undefined}
+                action={headerAction(route)}
+              />
+              <Page route={route} />
+            </View>
+          </NavPage>
+        )}
+      </NavStack>
+    );
+  }
+  if (platform.os === "ios") {
     return (
       <NavStack testID="nav" state={nav} class="flex-1" style={{ backgroundColor: "transparent" }}>
         {(route, index) => (
@@ -262,7 +289,7 @@ function Sidebar() {
   };
   return (
     <View
-      class={`${isGlass() ? "overflow-hidden" : "border-r border-border bg-sidebar"} py-3 ${sidebarCollapsed() ? "w-16 items-center" : "w-56"}`}
+      class={`${isGlass() ? "overflow-hidden" : "border-r border-border bg-sidebar"} pb-3 ${ANDROID ? "pt-[calc(env(safe-area-inset-top)+0.75rem)]" : "pt-3"} ${sidebarCollapsed() ? "w-16 items-center" : "w-56"}`}
       style={isGlass() ? glassSidebarStyle(playerBarSpace()) : playerBarSpace() ? { paddingBottom: playerBarSpace() } : undefined}
     >
       <View class="flex-row items-center gap-2 px-3 pb-3">

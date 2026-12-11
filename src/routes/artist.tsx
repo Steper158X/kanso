@@ -1,12 +1,17 @@
-import { resource, Scroll, Text, View, type JSX } from "nsh";
-import { AlbumRow, ErrorState, Loading, Section } from "../components/common";
+import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section } from "../components/common";
 import { Cover } from "../components/cover";
+import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t } from "../i18n";
 import { pageBgClass } from "../lib/glass";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
+
+/** Album tiles are at least this wide, with this much space between them. */
+const TILE_MIN = 150;
+const TILE_GAP = 8;
 
 export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
   const servers = useServers();
@@ -20,6 +25,12 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
     (name) => servers.client()!.getTopSongs(name, 10),
   );
   const songs = () => topSongs() ?? [];
+
+  /** The album grid's width, for as many columns as fit tiles about 150px wide (at least two). */
+  const gridWidth = signal(0);
+  const columns = () => Math.max(2, Math.floor((gridWidth() + TILE_GAP) / (TILE_MIN + TILE_GAP)));
+  const tileWidth = () => Math.floor((gridWidth() - TILE_GAP * (columns() - 1)) / columns());
+
   return (
     <Scroll
       class={`flex-1 ${pageBgClass()}`}
@@ -30,14 +41,27 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
       {props.topBar}
       <If when={!data.error()} else={<ErrorState error={data.error()} onRetry={() => data.refetch()} />}>
         <If when={data()} else={<Loading />}>
-          <View class="items-center gap-2 p-4">
-            <Cover id={data()!.artist.coverArt} size={400} class="size-32 rounded-full" />
-            <Text class="text-center text-2xl font-bold text-foreground">{data()!.artist.name}</Text>
-            <Text class="text-sm text-muted-foreground">{`${data()!.albums.length} ${t("units.albums")}`}</Text>
+          {/* Header: the artist's picture beside its name, as on an album page. */}
+          <View class={`flex-row items-center gap-5 pt-4 pb-2 ${pageInsetClass()}`}>
+            <Cover
+              id={data()!.artist.coverArt}
+              size={400}
+              class={`${pageWide() ? "size-32" : "size-24"} rounded-full`}
+            />
+            <View class="flex-1 gap-1">
+              <View class="flex-row items-center gap-1.5">
+                <Icon name="Users" size={14} color="muted-foreground" />
+                <Text class="text-sm text-muted-foreground">{t("info.artist")}</Text>
+              </View>
+              <Text class={`line-clamp-2 font-bold text-foreground ${pageWide() ? "text-4xl" : "text-2xl"}`}>
+                {data()!.artist.name}
+              </Text>
+              <Text class="text-sm text-muted-foreground">{`${data()!.albums.length} ${t("units.albums")}`}</Text>
+            </View>
           </View>
           <If when={songs().length > 0}>
             <Section title={t("artists.topSongs")}>
-              <View class="px-2">
+              <View class={pageWide() ? "px-6" : "px-2"}>
                 <Each of={songs()}>
                   {(song, index) => (
                     <TrackRow
@@ -53,10 +77,26 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
           </If>
           <If when={data()!.albums.length > 0}>
             <Section title={t("artists.albums")}>
-              <View class="px-2">
-                <Each of={data()!.albums}>
-                  {(album) => <AlbumRow album={album()} subtitle={album().year ? String(album().year) : ""} />}
-                </Each>
+              {/* The home page's album cards, wrapped into a grid rather than a sideways row. */}
+              <View class={pageWide() ? "px-7" : "px-3"}>
+                <View
+                  class="flex-row flex-wrap"
+                  style={{ columnGap: TILE_GAP, rowGap: 12 }}
+                  onLayout={({ bounds }) => {
+                    const next = Math.round(bounds.size.width);
+                    if (next !== gridWidth()) gridWidth.set(next);
+                  }}
+                >
+                  <If when={gridWidth() > 0}>
+                    <Each of={data()!.albums}>
+                      {(album) => (
+                        <View style={{ width: tileWidth() }}>
+                          <AlbumTile album={album()} fluid />
+                        </View>
+                      )}
+                    </Each>
+                  </If>
+                </View>
               </View>
             </Section>
           </If>
