@@ -68,6 +68,8 @@ export function Section(props: { title: string; children: JSX.Element; onMore?: 
 /** Pages keep their content this far from the window's edges: 32px on desktop, 16px on phones. */
 export const pageWide = wideLayout;
 export const pageInsetClass = () => (pageWide() ? "px-8" : "px-4");
+/** For a list of rows that pad themselves by 8 (tracks, albums, artists): their text lines up with the page title's. */
+export const rowInsetClass = () => (pageWide() ? "px-6" : "px-2");
 
 /** An album in a vertical list. */
 export function AlbumRow(props: { album: Album; subtitle?: string }) {
@@ -342,7 +344,7 @@ export function Segmented<T extends string>(props: {
   testID?: string;
 }) {
   return (
-    <Scroll horizontal scrollbar={false} contentClass="px-4">
+    <Scroll horizontal scrollbar={false} contentClass={pageInsetClass()}>
       <Tabs
         testID={props.testID}
         orientation="horizontal"

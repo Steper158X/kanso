@@ -4,7 +4,6 @@ import { t } from "../i18n";
 import { formatTime } from "../lib/format";
 import type { Song } from "../lib/types";
 import { usePlayer } from "../player/store";
-import { useDownloads } from "../state/downloads";
 import { Cover } from "./cover";
 import { Icon } from "./icon";
 import { ContextDropdown } from "./dropdown";
@@ -53,7 +52,6 @@ export function TrackRow(props: {
   inAlbum?: boolean;
 }) {
   const player = usePlayer();
-  const downloads = useDownloads();
   const current = () => player.isCurrent(props.song.id);
   const menu = trackMenu(props);
   const hovered = signal(false);
@@ -99,12 +97,7 @@ export function TrackRow(props: {
               <LikeButton song={props.song} size={14} class="rounded-full p-0.5 active:bg-muted" />
             </If>
           </View>
-          <View class="flex-row items-center gap-1">
-            <If when={downloads.status(props.song)?.state === "done"}>
-              <Icon name="ArrowDownToLine" size={12} color="primary" />
-            </If>
-            <Text class="flex-1 line-clamp-1 text-xs text-muted-foreground">{artistLine(props.song)}</Text>
-          </View>
+          <Text class="line-clamp-1 text-xs text-muted-foreground">{artistLine(props.song)}</Text>
         </View>
         <Text class="text-xs text-muted-foreground">{formatTime(props.song.duration)}</Text>
       </View>

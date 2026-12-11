@@ -2,7 +2,7 @@ import { effect, Image, keymap, lifecycle, network, platform, signal, Text, View
 import { wideLayout } from "./lib/layout";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
-import { pageInsetClass, type OwnTitle } from "./components/common";
+import { pageInsetClass, PageTitle, type OwnTitle } from "./components/common";
 import { currentWindow } from "nsh/desktop";
 import { Icon, type IconName } from "./components/icon";
 import { KansoMark } from "./components/kanso-mark";
@@ -144,6 +144,9 @@ const INLINE_BAR: Route["name"][] = ["album", "artist", "playlist"];
 /** Pages that draw their own title row (big title with actions beside it) in place of the bar. */
 const OWN_TITLE: Route["name"][] = ["artists", "genres", "playlists"];
 
+/** Sidebar sections that keep their bar on top but title it as big as the pages above do. */
+const BIG_TITLE: Route["name"][] = ["home", "search", "favorites", "downloads", "profile"];
+
 function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle; reportGlowCover?: ReportGlowCover }) {
   const route = props.route;
   switch (route.name) {
@@ -254,11 +257,20 @@ function Library(props: { reportGlowCover?: (route: Route, coverArt: string | un
                 when={INLINE_BAR.includes(route().name)}
                 else={
                   <>
-                    <PageHeader
-                      title={title(route())}
-                      onBack={index() > 0 ? () => nav.pop() : undefined}
-                      action={headerAction(route())}
-                    />
+                    <If
+                      when={BIG_TITLE.includes(route().name)}
+                      else={
+                        <PageHeader
+                          title={title(route())}
+                          onBack={index() > 0 ? () => nav.pop() : undefined}
+                          action={headerAction(route())}
+                        />
+                      }
+                    >
+                      <PageTitle title={title(route())} onBack={index() > 0 ? () => nav.pop() : undefined}>
+                        {headerAction(route())}
+                      </PageTitle>
+                    </If>
                     <Page route={route()} />
                   </>
                 }

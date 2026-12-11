@@ -1,6 +1,6 @@
 import { List, Text, View } from "nsh";
 import { Button } from "../components/button";
-import { EmptyState, pageWide } from "../components/common";
+import { EmptyState, rowInsetClass } from "../components/common";
 import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
@@ -33,7 +33,7 @@ export function DownloadsPage() {
           keyExtractor={(song) => song.id}
           class="flex-1"
           // Rows pad themselves by 8, so their text lines up with the page title's.
-          contentClass={`pb-4 ${pageWide() ? "px-6" : "px-2"}`}
+          contentClass={`pb-4 ${rowInsetClass()}`}
           contentInset={floatingScrollInset()}
           scrollbarInset={floatingScrollInset()}
           header={

@@ -1,7 +1,7 @@
 import { cleanup, computed, effect, List, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "../components/button";
-import { AlbumRow, AlbumShelf, ArtistRow, EmptyState, ErrorState, Loading, Section, Segmented } from "../components/common";
+import { AlbumRow, AlbumShelf, ArtistRow, EmptyState, ErrorState, Loading, pageInsetClass, rowInsetClass, Section, Segmented } from "../components/common";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t } from "../i18n";
@@ -79,7 +79,7 @@ export function SearchPage() {
       class={`flex-1 ${pageBgClass()}`}
       onLayout={({ bounds }) => resultsWidth.set(bounds.size.width)}
     >
-      <View class="gap-2 px-4 pb-2 pt-3">
+      <View class={`gap-2 pb-2 pt-3 ${pageInsetClass()}`}>
         <Input
           testID="search-input"
           value={input()}
@@ -118,7 +118,7 @@ export function SearchPage() {
                     <If when={songs().length}>
                       <View testID="search-preview-songs" class={previewClass()}>
                         <Section title={t("search.songs")} onMore={() => category.set("songs")}>
-                          <View class="px-2">
+                          <View class={rowInsetClass()}>
                             <Each of={songs().slice(0, PREVIEW)}>
                               {(song, index) => (
                                 <TrackRow song={song()} index={index()} cover onPlay={() => playSong([song()], 0)} />
@@ -138,7 +138,7 @@ export function SearchPage() {
                   </View>
                   <If when={pages()!.artists.items.length}>
                     <Section title={t("search.artists")} onMore={() => category.set("artists")}>
-                      <View class="px-2">
+                      <View class={rowInsetClass()}>
                         <Each of={pages()!.artists.items.slice(0, PREVIEW)}>{(artist) => <ArtistRow artist={artist()} />}</Each>
                       </View>
                     </Section>
@@ -151,7 +151,7 @@ export function SearchPage() {
                   each={songs()}
                   keyExtractor={(song) => song.id}
                   class="flex-1"
-                  contentClass="px-2"
+                  contentClass={rowInsetClass()}
                   contentInset={floatingScrollInset()}
                   scrollbarInset={floatingScrollInset()}
                   onLoadMore={() => void search.loadMore("songs")}
@@ -165,7 +165,7 @@ export function SearchPage() {
                   each={pages()?.albums.items ?? ([] as Album[])}
                   keyExtractor={(album) => album.id}
                   class="flex-1"
-                  contentClass="px-2"
+                  contentClass={rowInsetClass()}
                   contentInset={floatingScrollInset()}
                   scrollbarInset={floatingScrollInset()}
                   onLoadMore={() => void search.loadMore("albums")}
@@ -179,7 +179,7 @@ export function SearchPage() {
                   each={pages()?.artists.items ?? ([] as Artist[])}
                   keyExtractor={(artist) => artist.id}
                   class="flex-1"
-                  contentClass="px-2"
+                  contentClass={rowInsetClass()}
                   contentInset={floatingScrollInset()}
                   scrollbarInset={floatingScrollInset()}
                   onLoadMore={() => void search.loadMore("artists")}

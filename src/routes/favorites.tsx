@@ -1,5 +1,5 @@
 import { List, resource, signal, View } from "nsh";
-import { AlbumRow, ArtistRow, EmptyState, ErrorState, Loading, Segmented } from "../components/common";
+import { AlbumRow, ArtistRow, EmptyState, ErrorState, Loading, rowInsetClass, Segmented } from "../components/common";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t } from "../i18n";
@@ -41,7 +41,7 @@ export function FavoritesPage() {
             each={songs()}
             keyExtractor={(song) => song.id}
             class="flex-1"
-            contentClass="px-2"
+            contentClass={rowInsetClass()}
             contentInset={floatingScrollInset()}
             scrollbarInset={floatingScrollInset()}
             empty={empty()}
@@ -56,7 +56,7 @@ export function FavoritesPage() {
             each={data()?.albums ?? []}
             keyExtractor={(album) => album.id}
             class="flex-1"
-            contentClass="px-2"
+            contentClass={rowInsetClass()}
             contentInset={floatingScrollInset()}
             scrollbarInset={floatingScrollInset()}
             empty={empty()}
@@ -69,7 +69,7 @@ export function FavoritesPage() {
             each={data()?.artists ?? []}
             keyExtractor={(artist) => artist.id}
             class="flex-1"
-            contentClass="px-2"
+            contentClass={rowInsetClass()}
             contentInset={floatingScrollInset()}
             scrollbarInset={floatingScrollInset()}
             empty={empty()}

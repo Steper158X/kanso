@@ -323,7 +323,7 @@ test("hides Liquid Glass controls and ignores saved glass style on Linux", async
   expect(app.shows("id:settings-glass-blur")).toBe(false);
 });
 
-test("home header shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
+test("home title shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
   const app = await open("./App.tsx", {
     platform: "windows",
     width: 1280,
@@ -346,10 +346,10 @@ test("home header shows server name, album header shows back icon only, and Liqu
   await app.press("id:server-submit");
   await app.waitFor("id:home");
 
-  await app.waitFor("id:page-header >> text:My Navidrome");
-  expect(app.shows("id:page-header >> text:Kanso")).toBe(false);
+  await app.waitFor("id:page-title >> text:My Navidrome");
+  expect(app.shows("id:page-title >> text:Kanso")).toBe(false);
   expect(app.shows("id:window-header >> text:Kanso")).toBe(true);
-  expect(app.viewStyle("id:page-header")?.backgroundColor).toBeFalsy();
+  expect(app.viewStyle("id:page-title")?.backgroundColor).toBeFalsy();
 
   await app.press("id:newest-album-al1");
   await app.waitFor("id:album-songs >> text:Blue Album");
@@ -368,7 +368,7 @@ test("home header shows server name, album header shows back icon only, and Liqu
   await app.waitUntil(() => !app.shows("id:settings"));
 
   expect(app.viewStyle("id:nav")?.backgroundColor).toBeFalsy();
-  expect(app.viewStyle("id:page-header")?.backgroundColor).toBeFalsy();
+  expect(app.viewStyle("id:page-title")?.backgroundColor).toBeFalsy();
   expect(app.viewStyle("id:home")?.backgroundColor).toBeFalsy();
 
   await app.press("id:newest-album-al1");

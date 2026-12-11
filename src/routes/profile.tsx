@@ -1,6 +1,6 @@
 import { resource, Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "../components/button";
-import { AlbumShelf, ErrorState, Loading } from "../components/common";
+import { AlbumShelf, ErrorState, Loading, pageInsetClass, pageWide, rowInsetClass } from "../components/common";
 import { Icon, type IconName } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
@@ -130,7 +130,7 @@ function Stat(props: { icon: IconName; label: string; value: string; testID?: st
 function Block(props: { title: string; hint?: string; children: JSX.Element }) {
   return (
     <View class="gap-2 py-3">
-      <View class="px-4">
+      <View class={pageInsetClass()}>
         <Text class="text-base font-semibold text-foreground">{props.title}</Text>
         <If when={props.hint}>
           <Text class="text-xs text-muted-foreground">{props.hint}</Text>
@@ -143,7 +143,7 @@ function Block(props: { title: string; hint?: string; children: JSX.Element }) {
 
 function Hint(props: { text: string }) {
   return (
-    <Text class="mx-4 rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{props.text}</Text>
+    <Text class={`${pageWide() ? "mx-8" : "mx-4"} rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground`}>{props.text}</Text>
   );
 }
 
@@ -222,7 +222,7 @@ export function ProfilePage() {
 
           <Block title={t("profile.topArtists")}>
             <If when={summary()!.topArtists.length} else={<Hint text={t("profile.emptyHistory")} />}>
-              <View class="px-2">
+              <View class={rowInsetClass()}>
                 <Each of={summary()!.topArtists}>
                   {(artist, index) => (
                     <Button
@@ -247,7 +247,7 @@ export function ProfilePage() {
 
           <Block title={t("profile.topSongs")}>
             <If when={data()!.topSongs.length} else={<Hint text={t("profile.emptyHistory")} />}>
-              <View class="px-2">
+              <View class={rowInsetClass()}>
                 <Each of={data()!.topSongs}>
                   {(song, index) => (
                     <TrackRow
@@ -270,7 +270,7 @@ export function ProfilePage() {
 
           <Block title={t("profile.favoriteSongs")}>
             <If when={summary()!.favoriteSongs.length} else={<Hint text={t("profile.emptyFavorites")} />}>
-              <View class="px-2">
+              <View class={rowInsetClass()}>
                 <Each of={summary()!.favoriteSongs}>
                   {(song, index) => (
                     <TrackRow
@@ -287,7 +287,7 @@ export function ProfilePage() {
 
           <Button
             testID="profile-servers"
-            class="mx-4 mt-2 flex-row items-center justify-center gap-2 rounded-(--radius) border border-input px-4 py-3 active:bg-muted"
+            class={`${pageWide() ? "mx-8" : "mx-4"} mt-2 flex-row items-center justify-center gap-2 rounded-(--radius) border border-input px-4 py-3 active:bg-muted`}
             onPress={() => openSettings("servers")}
           >
             <Icon name="Server" size={16} color="foreground" />
