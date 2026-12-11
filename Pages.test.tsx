@@ -371,7 +371,7 @@ test("home header shows server name, album header shows back icon only, and Liqu
 });
 
 test("switches player bar between docked and floating layout", async () => {
-  const app = await connect("windows", { width: 1280, height: 800 });
+  const app = await connect("windows", { width: 1200, height: 780 });
   await app.press("id:side-playlists");
   await app.waitFor("id:playlist-p1");
   await app.press("id:playlist-p1");
@@ -381,8 +381,8 @@ test("switches player bar between docked and floating layout", async () => {
 
   const docked = app.layout("id:player-bar");
   expect(docked?.x).toBe(0);
-  expect(docked?.width).toBe(1280);
-  expect((docked?.y ?? 0) + (docked?.height ?? 0)).toBe(800);
+  expect(docked?.width).toBe(1200);
+  expect((docked?.y ?? 0) + (docked?.height ?? 0)).toBe(780);
   expect(app.viewStyle("id:player-bar")?.backgroundColor).toMatch(/^#[0-9a-f]{6}ff$/i);
 
   await app.press("id:side-settings");
@@ -395,8 +395,8 @@ test("switches player bar between docked and floating layout", async () => {
   await app.waitUntil(() => app.layout("id:player-bar")?.x === 12);
   const floating = app.layout("id:player-bar");
   expect(floating?.x).toBe(12);
-  expect(floating?.width).toBe(1256);
-  expect((floating?.y ?? 0) + (floating?.height ?? 0)).toBe(788);
+  expect(floating?.width).toBe(1176);
+  expect((floating?.y ?? 0) + (floating?.height ?? 0)).toBe(768);
   const floatingBg = app.viewStyle("id:player-bar")?.backgroundColor;
   expect(floatingBg).toMatch(/^#[0-9a-f]{8}$/i);
   expect(floatingBg).not.toMatch(/ff$/i);
@@ -411,8 +411,8 @@ test("switches player bar between docked and floating layout", async () => {
   await app.waitUntil(() => app.layout("id:player-bar")?.x === 0);
   const restored = app.layout("id:player-bar");
   expect(restored?.x).toBe(0);
-  expect(restored?.width).toBe(1280);
-  expect((restored?.y ?? 0) + (restored?.height ?? 0)).toBe(800);
+  expect(restored?.width).toBe(1200);
+  expect((restored?.y ?? 0) + (restored?.height ?? 0)).toBe(780);
 
   await app.setViewport(360, 640);
   await app.waitFor("id:tab-home");
