@@ -1,4 +1,6 @@
 import { expect, test } from "nsh/test";
+import { CoverColors } from "kanso-native";
+import { coverBytes, coverColor } from "../lib/cover-color";
 import { createCoverCache } from "./cover-cache";
 import { createServersStore } from "./servers";
 import { coverCacheEnabled, coverCacheMaxDays, coverCacheMaxMb } from "./settings";
@@ -8,29 +10,43 @@ globalThis.fetch = (async () =>
 
 const MB = 1024 * 1024;
 
-async function setup(bytes = 3) {
+const redPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4oaEBAALUARkFUI+kAAAAAElFTkSuQmCC";
+const bluePng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQ0DgBAAGUARn8OyyYAAAAAElFTkSuQmCC";
+const png = (encoded: string) => Uint8Array.from(atob(encoded), (byte) => byte.charCodeAt(0));
+const RED = { r: 200, g: 40, b: 40 };
+const BLUE = { r: 40, g: 40, b: 200 };
+
+async function setup(body: number | ((url: string) => Uint8Array) = 3) {
   const servers = createServersStore();
   await servers.init();
   await servers.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: false });
-  const files = new Map<string, number>();
+  const files = new Map<string, Uint8Array>();
   const requested: string[] = [];
   let clock = 1_000_000;
+  async function readFile(path: string): Promise<Uint8Array>;
+  async function readFile(path: string, encoding: "utf8" | { encoding: "utf8" }): Promise<string>;
+  async function readFile(path: string, encoding?: "utf8" | { encoding: "utf8" }) {
+    const bytes = files.get(path);
+    if (!bytes) throw new Error("missing file");
+    return encoding ? new TextDecoder().decode(bytes) : bytes;
+  }
   const cache = createCoverCache({
     servers,
     root: "C:/data/covers",
     now: () => clock,
     fs: {
       mkdir: async () => undefined,
-      writeFile: async (path: any, data: any) => void files.set(String(path), (data as Uint8Array).length),
-      unlink: async (path: any) => void files.delete(String(path)),
-    } as any,
-    fetch: (async (input: any) => {
+      readFile,
+      writeFile: async (path, data) => void files.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
+      unlink: async (path: string) => void files.delete(path),
+    },
+    fetch: async (input) => {
       requested.push(String(input));
-      return new Response(new Uint8Array(bytes));
-    }) as typeof fetch,
+      return new Response(typeof body === "number" ? new Uint8Array(body) : body(String(input)));
+    },
   });
   await cache.clear();
-  return { cache, files, requested, advance: (ms: number) => (clock += ms) };
+  return { cache, servers, files, requested, advance: (ms: number) => (clock += ms) };
 }
 
 const settle = async () => {
@@ -105,6 +121,60 @@ test("past the size limit the least recently shown go; clear and off", async () 
     coverCacheEnabled.set(true, false);
     coverCacheMaxMb.set(512, false);
   }
+});
+
+test("color extraction shares the cold cover download and reads the saved image on a later visit", async () => {
+  const { cache, files, requested } = await setup(() => png(redPng));
+  const artwork = cache.request("palette-cover", 64)!;
+  expect(cache.lookup("palette-cover", 64)).toBeNull();
+  const cold = await cache.readBytes(artwork);
+  expect(await CoverColors.dominant(cold!)).toEqual(RED);
+  await settle();
+  expect(files.size).toBe(1);
+
+  const warm = await cache.readBytes(artwork);
+  expect(await CoverColors.dominant(warm!)).toEqual(RED);
+  expect(requested.length).toBe(1);
+});
+
+test("different servers can cache different artwork under the same cover id", async () => {
+  const { cache, files, requested, servers } = await setup((url) =>
+    png(new URL(url).hostname === "music.test" ? redPng : bluePng),
+  );
+  const load = () => {
+    const artwork = cache.request("shared-cover-id", 64)!;
+    return coverColor(artwork.key, () => cache.readBytes(artwork));
+  };
+  expect(await load()).toEqual(RED);
+  await servers.addServer({ name: "Second", url: "other.test", username: "me", password: "pw", savePassword: false });
+  expect(await load()).toEqual(BLUE);
+  await settle();
+  expect(requested.length).toBe(2);
+  expect(files.size).toBe(2);
+});
+
+test("the color comes from a downloaded song's saved cover on disk, without the server", async () => {
+  const { cache, requested } = await setup(() => png(redPng));
+  const saved = new Map([["C:/data/downloads/s1/covers/downloaded-cover.img", png(bluePng)]]);
+  const read = async (path: string) => {
+    const bytes = saved.get(path);
+    if (!bytes) throw new Error("missing file");
+    return bytes;
+  };
+  const artwork = cache.request("downloaded-cover", 64)!;
+  const rgb = await coverColor(artwork.key, () =>
+    coverBytes(artwork, "C:/data/downloads/s1/covers/downloaded-cover.img", cache, read)
+  );
+  expect(rgb).toEqual(BLUE);
+  expect(requested.length).toBe(0);
+
+  // A saved cover that is gone falls back to the server.
+  const missing = cache.request("missing-downloaded-cover", 64)!;
+  const fallback = await coverColor(missing.key, () =>
+    coverBytes(missing, "C:/data/downloads/s1/covers/missing.img", cache, read)
+  );
+  expect(fallback).toEqual(RED);
+  expect(requested.length).toBe(1);
 });
 
 test("a copy that fails to load is dropped", async () => {

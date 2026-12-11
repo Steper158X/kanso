@@ -323,10 +323,14 @@ export function createDownloads(deps: DownloadsDeps = {}) {
     return entry ? fileUrl(entry.path) : null;
   }
 
+  function localCoverPathFor(coverArt: string | undefined, serverId = servers.activeId()) {
+    if (!coverArt || !serverId) return null;
+    return covers()[downloadKey(serverId, coverArt)] ?? null;
+  }
+
   /** A saved cover of the active server as a `file:` URL, or `null`. */
   function localCoverFor(coverArt: string | undefined, serverId = servers.activeId()) {
-    if (!coverArt || !serverId) return null;
-    const path = covers()[downloadKey(serverId, coverArt)];
+    const path = localCoverPathFor(coverArt, serverId);
     return path ? fileUrl(path) : null;
   }
 
@@ -348,6 +352,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
     retry: (songs: Song[]) => download(songs),
     localPathFor,
     localCoverFor,
+    localCoverPathFor,
   };
 }
 

@@ -1,11 +1,11 @@
-import { computed, createMotion, effect, horizontalSizeClass, Image, List, platform, resource, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { computed, createMotion, effect, horizontalSizeClass, Image, List, platform, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./button";
 import { RangeSlider } from "./controls";
 import { TrackMenu } from "./track-menu";
 import { LikeButton } from "./track-row";
 import { t } from "../i18n";
-import { coverColor } from "../lib/cover-color";
+import { useCoverColor } from "../lib/cover-color";
 import { formatTime } from "../lib/format";
 import type { Lyrics } from "../lib/types";
 import { activeLine, loadLyrics, withPhonetics } from "../player/lyrics";
@@ -430,11 +430,7 @@ const cheapBackdrop = platform.os === "linux";
 /** The artwork, blurred and darkened, behind the full-screen player. */
 function NowPlayingBackdrop(props: { coverArt?: string; blur: number; saturate: number; scale: number; dim: string }) {
   if (cheapBackdrop) {
-    const src = () => coverSource(props.coverArt, 64);
-    const color = resource(
-      () => (src() ? props.coverArt : undefined),
-      (id) => coverColor(id, src()!),
-    );
+    const color = useCoverColor(() => props.coverArt);
     const glow = () => {
       const rgb = color();
       if (!rgb) return undefined;

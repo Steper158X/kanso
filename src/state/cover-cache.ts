@@ -28,7 +28,19 @@ export interface CoverCacheEntry {
   usedAt: number;
 }
 
-type Fs = Pick<typeof nodeFs, "mkdir" | "writeFile" | "unlink">;
+type Fs = Pick<typeof nodeFs, "mkdir" | "writeFile" | "unlink"> & {
+  readFile?: (path: string) => Promise<Uint8Array>;
+};
+
+interface CoverRequest {
+  serverId: string;
+  key: string;
+  url: string | null;
+}
+
+function coverKey(serverId: string, baseUrl: string, username: string, id: string, size: number) {
+  return md5(JSON.stringify([serverId, baseUrl, username, id, size]));
+}
 
 export interface CoverCacheDeps {
   servers?: ServersStore;
@@ -53,7 +65,7 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
   const now = deps.now ?? Date.now;
 
   const index = signal<Record<string, CoverCacheEntry>>({});
-  const pending = new Set<string>();
+  const pending = new Map<string, Promise<Uint8Array | null>>();
   /** When each cover was last shown, kept out of `index` so a lookup during rendering writes no signal. */
   const usedAt: Record<string, number> = {};
   const lastUsed = (key: string, entry: CoverCacheEntry) => usedAt[key] ?? entry.usedAt;
@@ -77,12 +89,29 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
     }, SAVE_DELAY);
   }
 
-  const keyOf = (baseUrl: string, id: string, size: number) => md5(`${baseUrl}|${id}|${size}`);
+  function request(id: string, size: number): CoverRequest | null {
+    const serverId = servers.activeId();
+    const client = servers.client();
+    const server = client ? { url: client.baseUrl, username: client.username } : servers.activeServer();
+    if (!serverId || !server) return null;
+    return {
+      serverId,
+      key: coverKey(serverId, server.url, server.username, id, size),
+      url: client?.coverUrl(id, size) ?? null,
+    };
+  }
+
+  const entryFor = (key: string) => root && coverCacheEnabled() ? index()[key] : undefined;
 
   const fresh = (entry: CoverCacheEntry) => {
     const days = coverCacheMaxDays();
     return days === 0 || now() - entry.fetchedAt < days * DAY || !network().online;
   };
+
+  function touch(key: string) {
+    usedAt[key] = now();
+    save();
+  }
 
   /**
    * A cached copy's `file:` URL, or `null` after starting to cache it. Reads
@@ -90,42 +119,60 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
    */
   function lookup(id: string, size: number): string | null {
     return untracked(() => {
-      const client = servers.client();
-      if (!root || !client || !coverCacheEnabled()) return null;
-      const key = keyOf(client.baseUrl, id, size);
-      const entry = index()[key];
-      if (entry && fresh(entry)) {
-        usedAt[key] = now();
-        save();
-        return fileUrl(entry.path);
-      }
-      if (network().online) void fetchInto(key, client.coverUrl(id, size));
+      if (!root || !coverCacheEnabled()) return null;
+      const cover = request(id, size);
+      if (!cover?.url) return null;
+      const entry = entryFor(cover.key);
+      if (entry && fresh(entry)) touch(cover.key);
+      else if (network().online) void fetchBytes(cover.key, cover.url, root);
       return entry ? fileUrl(entry.path) : null;
     });
   }
 
-  async function fetchInto(key: string, url: string) {
-    if (pending.has(key) || !root) return;
-    pending.add(key);
-    try {
+  async function readBytes(cover: CoverRequest): Promise<Uint8Array | null> {
+    const { key, url } = cover;
+    const entry = untracked(() => entryFor(key));
+    const refresh = () => {
+      if (!url || !untracked(() => network().online)) return null;
+      return fetchBytes(key, url, untracked(coverCacheEnabled) ? root : null);
+    };
+    if (entry) {
+      const bytes = await (fs.readFile ?? nodeFs.readFile)(entry.path).catch(() => null);
+      if (bytes?.length) {
+        touch(key);
+        if (!untracked(() => fresh(entry))) void refresh();
+        return bytes;
+      }
+    }
+    return refresh();
+  }
+
+  function fetchBytes(key: string, url: string, cacheRoot: string | null): Promise<Uint8Array | null> {
+    const existing = pending.get(key);
+    if (existing) return existing;
+    const bytes = Promise.resolve().then(async () => {
       const response = await http(url);
-      if (!response.ok) return;
+      if (!response.ok) return null;
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (!bytes.length) return;
-      const path = `${root}/${key}.img`;
-      await fs.mkdir(root, { recursive: true });
-      await fs.writeFile(path, bytes);
+      return bytes.length ? bytes : null;
+    }).catch(() => null);
+    pending.set(key, bytes);
+    void bytes.then(async (data) => {
+      if (!data || !cacheRoot) return;
+      const path = `${cacheRoot}/${key}.img`;
+      await fs.mkdir(cacheRoot, { recursive: true });
+      await fs.writeFile(path, data);
       const at = now();
-      index.update((all) => ({ ...all, [key]: { path, bytes: bytes.length, fetchedAt: at, usedAt: at } }));
+      index.update((all) => ({ ...all, [key]: { path, bytes: data.length, fetchedAt: at, usedAt: at } }));
       await trim();
       save();
-    } catch (error) {
-      // The server's URL keeps working; caching is best effort.
+    }).catch((error) => {
       console.warn("Failed to cache a cover", error);
-    } finally {
+    }).finally(() => {
       pending.delete(key);
-      revision.update((n) => n + 1);
-    }
+      if (cacheRoot) revision.update((n) => n + 1);
+    });
+    return bytes;
   }
 
   /** Removes the least recently used copies until the cache fits `coverCacheMaxMb`. */
@@ -190,6 +237,8 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
     folder: () => root,
     init,
     lookup,
+    request,
+    readBytes,
     forget,
     clear,
     trim,

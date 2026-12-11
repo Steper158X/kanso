@@ -8,7 +8,7 @@ import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t, type MessageKey } from "../i18n";
 import { formatTime } from "../lib/format";
-import { coverColor } from "../lib/cover-color";
+import { useCoverColor } from "../lib/cover-color";
 import { isDark, isGlass, pageBgClass } from "../lib/glass";
 import { subsonicErrorKey } from "../lib/subsonic";
 import { titleBarHeight } from "../lib/title-bar";
@@ -301,12 +301,7 @@ function AlbumHeader(props: { album?: Album; songs: Song[]; discs: number }) {
 
 /** A soft light in the artwork's main color, falling from the top of the page and fading out. */
 function AlbumGlow(props: { coverArt?: string }) {
-  // A small copy of the cover is plenty to read its color from.
-  const src = () => coverSource(props.coverArt, 64);
-  const color = resource(
-    () => (src() ? props.coverArt : undefined),
-    (id) => coverColor(id, src()!),
-  );
+  const color = useCoverColor(() => props.coverArt);
   const gradient = () => {
     const rgb = color();
     if (!rgb) return undefined;

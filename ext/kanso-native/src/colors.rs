@@ -98,6 +98,15 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_color_of_cover_files_on_disk() {
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let red = std::fs::read(fixtures.join("red-cover.png")).unwrap();
+        let blue = std::fs::read(fixtures.join("blue-cover.png")).unwrap();
+        assert_eq!(dominant(&red), Some(Rgb { r: 200.0, g: 40.0, b: 40.0 }));
+        assert_eq!(dominant(&blue), Some(Rgb { r: 40.0, g: 40.0, b: 200.0 }));
+    }
+
+    #[test]
     fn reads_no_color_from_bytes_that_are_no_image() {
         assert_eq!(dominant(b"not an image"), None);
     }
