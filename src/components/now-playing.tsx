@@ -1,10 +1,11 @@
-import { computed, createMotion, effect, horizontalSizeClass, Image, List, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { computed, createMotion, effect, horizontalSizeClass, Image, List, platform, resource, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./button";
 import { RangeSlider } from "./controls";
 import { TrackMenu } from "./track-menu";
 import { LikeButton } from "./track-row";
 import { t } from "../i18n";
+import { coverColor } from "../lib/cover-color";
 import { formatTime } from "../lib/format";
 import type { Lyrics } from "../lib/types";
 import { activeLine, loadLyrics, withPhonetics } from "../player/lyrics";
@@ -419,6 +420,53 @@ type Panel = "cover" | "lyrics" | "queue";
 
 const SLIDE_MS = 420;
 
+/**
+ * Linux draws a CSS blur over a full-window image again on every frame it moves, so the open and
+ * close slides stutter there: it gets soft glows in the artwork's main color instead, which cost
+ * next to nothing to move.
+ */
+const cheapBackdrop = platform.os === "linux";
+
+/** The artwork, blurred and darkened, behind the full-screen player. */
+function NowPlayingBackdrop(props: { coverArt?: string; blur: number; saturate: number; scale: number; dim: string }) {
+  if (cheapBackdrop) {
+    const src = () => coverSource(props.coverArt, 64);
+    const color = resource(
+      () => (src() ? props.coverArt : undefined),
+      (id) => coverColor(id, src()!),
+    );
+    const glow = () => {
+      const rgb = color();
+      if (!rgb) return undefined;
+      const at = (alpha: number) => `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+      return [
+        `radial-gradient(circle at 20% 15%, ${at(0.85)}, ${at(0)} 70%)`,
+        `radial-gradient(circle at 85% 90%, ${at(0.6)}, ${at(0)} 70%)`,
+        `linear-gradient(to bottom, ${at(0.35)}, ${at(0.15)})`,
+      ].join(", ");
+    };
+    return (
+      <View testID="now-playing-backdrop" class="absolute inset-0" style={{ pointerEvents: "none" }}>
+        <View class="absolute inset-0" style={{ backgroundImage: glow() }} />
+        <View class={`absolute inset-0 ${props.dim}`} />
+      </View>
+    );
+  }
+  const src = () => coverSource(props.coverArt, 120);
+  return (
+    <If when={src()}>
+      <View testID="now-playing-backdrop" class="absolute inset-0" style={{ pointerEvents: "none" }}>
+        <Image
+          src={src()}
+          class="size-full"
+          style={{ filter: `blur(${props.blur}px) saturate(${props.saturate}%)`, transform: [{ scale: props.scale }] }}
+        />
+        <View class={`absolute inset-0 ${props.dim}`} />
+      </View>
+    </If>
+  );
+}
+
 /** What the desktop full-screen player shows beside the artwork. */
 export const nowPlayingPanel = signal<Panel>("cover");
 
@@ -451,9 +499,6 @@ export function NowPlaying() {
   const song = () => player.current();
   const playing = () => player.playing();
   const position = () => scrub() ?? player.position();
-  const backdrop = () => {
-    return coverSource(song()?.coverArt, 120);
-  };
   const subtitle = () => [song()?.artist, song()?.album].filter(Boolean).join(" · ");
   const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -486,16 +531,7 @@ export function NowPlaying() {
       <TitleBarGap />
       <View class="overflow-hidden bg-background" style={belowTitleBar()}>
       {/* The artwork, blurred and darkened, behind everything. */}
-      <If when={backdrop()}>
-        <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
-          <Image
-            src={backdrop()}
-            class="size-full"
-            style={{ filter: "blur(70px) saturate(150%)", transform: [{ scale: 1.5 }] }}
-          />
-          <View class="absolute inset-0 bg-black/50" />
-        </View>
-      </If>
+      <NowPlayingBackdrop coverArt={song()?.coverArt} blur={70} saturate={150} scale={1.5} dim="bg-black/50" />
 
       <View class="flex-1 px-6 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         <View class="flex-row items-center">
@@ -689,9 +725,6 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
     player.setNowPlayingOpen(false);
     player.setLyricsOpen(false);
   };
-  const backdrop = () => {
-    return coverSource(player.current()?.coverArt, 120);
-  };
 
   // Slide up on open, down on close: stay mounted until the closing slide ends.
   const mounted = signal(false);
@@ -727,12 +760,7 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
           transitionTimingFunction: shown() ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
         }}
       >
-        <If when={backdrop()}>
-          <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
-            <Image src={backdrop()} class="size-full" style={{ filter: "blur(80px) saturate(140%)", transform: [{ scale: 1.4 }] }} />
-            <View class="absolute inset-0 bg-black/55" />
-          </View>
-        </If>
+        <NowPlayingBackdrop coverArt={player.current()?.coverArt} blur={80} saturate={140} scale={1.4} dim="bg-black/55" />
 
         <View class="flex-1" style={{ paddingBottom: props.bottomInset ?? 0 }}>
           <View class="flex-row justify-end px-3 pt-3">

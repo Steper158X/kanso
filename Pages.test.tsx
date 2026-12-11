@@ -524,6 +524,26 @@ test("desktop player bar arranges 3 columns and drives transport, queue, lyrics 
   await app.waitFor("id:now-playing >> text:No lyrics for this song");
 });
 
+test("draws the full screen player backdrop without a blur on Linux", async () => {
+  const app = await open("./App.tsx", { platform: "linux", width: 1280, height: 800, network });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:side-playlists");
+
+  await app.press("id:side-playlists");
+  await app.waitFor("id:playlist-p1");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:playlist-play");
+  await app.press("id:playlist-play");
+  await app.waitFor("id:player-open");
+  await app.press("id:player-open");
+  await app.waitFor("id:now-playing-backdrop");
+  expect(app.shows("id:now-playing-backdrop >> role:image")).toBe(false);
+});
+
 test("adds a server from the popup at phone size", async () => {
   const app = await connect();
   await app.setViewport(360, 640);
