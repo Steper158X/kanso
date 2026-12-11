@@ -531,17 +531,13 @@ const BOTTOM_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 
  */
 function BigCover(props: { coverArt?: string; aside: boolean; width: number; height: number }) {
   const shade = useCoverShade(() => props.coverArt);
-  const side = () => Math.round(props.height * 1.3);
-  /**
-   * Aside, the square shrinks to cover the left 55% of the player (and its height), its left edge on
-   * the window's.
-   */
-  const asideScale = () => Math.max(props.width * 0.55, props.height) / side();
+  const side = () => bigCoverSide(props.height);
   const transform = () => {
     if (!props.aside) return [{ translateX: 0 }, { scale: 1 }];
-    const scale = asideScale();
-    // A few px past the window's edge, so the image's own edge never shows there.
-    return [{ translateX: Math.round((side() * scale) / 2 - props.width / 2 - 4) }, { scale }];
+    return [
+      { translateX: Math.round(asideCoverCenter(props.width, props.height) - props.width / 2) },
+      { scale: asideCoverSide(props.width, props.height) / side() },
+    ];
   };
   /** No glide until the player is measured, so it does not slide in from a zero size. */
   const ready = signal(false);
@@ -558,8 +554,34 @@ function BigCover(props: { coverArt?: string; aside: boolean; width: number; hei
   // A circle's 100% is the square's corner; its sides are at about 71%, where the fade ends.
   const circle = () =>
     `radial-gradient(circle, ${shade(0)} 36%, ${shade(0.6)} 50%, ${shade(0.9)} 61%, ${shade(1)} 70%)`;
-  const right = () =>
-    `linear-gradient(to right, ${shade(0)} 10%, ${shade(0.6)} 24%, ${shade(0.9)} 36%, ${shade(1)} 50%)`;
+  /**
+   * Aside, the artwork reaches up to the lyrics and fades out there: solid just before their text
+   * (or at the artwork's right edge, if that comes first), so neither the edge nor the artwork
+   * shows behind the words. Steep at the end: the Windows renderer's half shade hides little.
+   *
+   * The fade is the rim of a large circle centered off the player's left, for a gentle curve. Circles
+   * placed by pixels are drawn in the middle on Windows, so a square layer carries a centered one.
+   */
+  const asideFade = (): ViewStyle => {
+    const edge = asideCoverCenter(props.width, props.height) * 2 + 4;
+    const end = Math.min(edge, props.width / 2 + LYRICS_TEXT_INSET - 12);
+    const band = props.width * ASIDE_FADE;
+    const radius = props.height * ASIDE_CURVE;
+    const center = end - radius;
+    /** Half the layer's side: enough to cover the player from the circle's center. */
+    const half = Math.ceil(Math.max(props.width - center, center, props.height / 2));
+    // A circle's 100% is the square's corner.
+    const at = (part: number) => `${(((radius - band * (1 - part)) / (half * Math.SQRT2)) * 100).toFixed(2)}%`;
+    return {
+      left: Math.round(center - half),
+      top: Math.round(props.height / 2 - half),
+      width: half * 2,
+      height: half * 2,
+      backgroundImage:
+        `radial-gradient(circle, ${shade(0)} ${at(0)}, ${shade(0.5)} ${at(0.35)}, ` +
+        `${shade(0.8)} ${at(0.6)}, ${shade(0.95)} ${at(0.8)}, ${shade(1)} ${at(1)})`,
+    };
+  };
   return (
     <View testID="now-playing-big-cover" class="absolute inset-0" style={{ pointerEvents: "none", backgroundColor: shade(1) }}>
       <View
@@ -592,9 +614,11 @@ function BigCover(props: { coverArt?: string; aside: boolean; width: number; hei
       </View>
       <View
         testID="now-playing-cover-aside"
-        class="absolute inset-0"
-        style={{ backgroundImage: right(), opacity: props.aside ? 1 : 0, ...glide("opacity") }}
-      />
+        class="absolute inset-0 overflow-hidden"
+        style={{ opacity: props.aside ? 1 : 0, ...glide("opacity") }}
+      >
+        <View class="absolute" style={asideFade()} />
+      </View>
       <View class="absolute inset-0" style={{ backgroundImage: BOTTOM_FADE }} />
     </View>
   );
@@ -611,8 +635,22 @@ function FramedCover(props: { id?: string }) {
 
 /** How long the big cover takes to move between the middle and the left, in ms. */
 const GLIDE_MS = 650;
-/** How far the big-cover title sits from the left edge of the player's content, beside the lyrics. */
-const TITLE_INSET = 32;
+/** How wide the big cover's fade is aside, as a part of the player's width. */
+const ASIDE_FADE = 0.26;
+/** The radius of that fade's curve, as a multiple of the player's height: larger is straighter. */
+const ASIDE_CURVE = 1.3;
+/** How far right of the player's middle the lyrics' text starts, in px (measured on Windows). */
+const LYRICS_TEXT_INSET = 26;
+
+/** The big cover's side in the middle: a square taller than the player. */
+const bigCoverSide = (height: number) => Math.round(height * 1.3);
+/**
+ * Beside the lyrics or the queue, the big cover keeps its size (it only slides), growing only in a
+ * window so wide that it would not reach past the left 55%.
+ */
+const asideCoverSide = (width: number, height: number) => Math.max(width * 0.55, bigCoverSide(height));
+/** Where the middle of the big cover sits aside: its left edge a few px past the window's, so the image's own edge never shows. */
+const asideCoverCenter = (width: number, height: number) => asideCoverSide(width, height) / 2 - 4;
 
 /** What the desktop full-screen player shows beside the artwork. */
 export const nowPlayingPanel = signal<Panel>("cover");
@@ -903,6 +941,12 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
   /** The content area's width and the big-cover title's, to slide the title between middle and left. */
   const areaWidth = signal(0);
   const titleWidth = signal(0);
+  /** The big-cover title's left edge: centered under the artwork, in the middle or aside. */
+  const titleLeft = () => {
+    // Aside: halfway between the window's left edge and where the lyrics' text starts.
+    const center = wall() ? (width() / 2 + LYRICS_TEXT_INSET) / 2 : areaWidth() / 2;
+    return Math.max(16, center - titleWidth() / 2);
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const open = player.nowPlayingOpen();
@@ -993,7 +1037,7 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                   {/* The artwork is the wall behind this side, with the title gliding over it. */}
                   <View class="min-w-0 flex-1" />
                 </If>
-                <View class={`min-w-0 px-6 ${wall() ? "flex-[1.2]" : "flex-1"}`}>
+                <View class="min-w-0 flex-1 px-6">
                   <If when={panel() === "lyrics"}>
                     <Animate motion={enterFrom({ x: 40 })} class="min-h-0 w-full flex-1">
                       <LyricsView large />
@@ -1014,8 +1058,8 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                 class="absolute bottom-6"
                 onLayout={({ bounds }) => titleWidth.set(Math.round(bounds.size.width))}
                 style={{
-                  left: TITLE_INSET,
-                  transform: [{ translateX: wall() ? 0 : Math.round((areaWidth() - titleWidth()) / 2 - TITLE_INSET) }],
+                  left: 0,
+                  transform: [{ translateX: Math.round(titleLeft()) }],
                   transitionProperty: titleWidth() ? "transform" : "none",
                   transitionDuration: GLIDE_MS,
                   transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
