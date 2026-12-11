@@ -20,7 +20,8 @@ import { useDownloads } from "../state/downloads";
 import { usePlaylists } from "../state/playlists";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
-import { belowTitleBar, TitleBarGap } from "../components/title-bar";
+import { belowTitleBar, centerBelowTitleBar, TitleBarGap } from "../components/title-bar";
+import { systemBarInsets } from "../lib/system-bars";
 
 type Item = { kind: "disc"; disc: number } | { kind: "song"; song: Song; index: number };
 
@@ -156,7 +157,7 @@ export function CoverViewer(props: { open: boolean; coverArt?: string; title: st
     return coverSource(props.coverArt, 1500);
   };
   /** As large as fits the window, keeping room around it. */
-  const side = () => Math.max(200, Math.min(windowSize().width - 96, windowSize().height - titleBarHeight() - 128, 1000));
+  const side = () => Math.max(200, Math.min(windowSize().width - 96, windowSize().height - titleBarHeight() - systemBarInsets().top - systemBarInsets().bottom - 128, 1000));
   return (
     <Dialog
       testID="cover-viewer"
@@ -167,7 +168,7 @@ export function CoverViewer(props: { open: boolean; coverArt?: string; title: st
         if (!event.open) props.onClose();
       }}
       class="size-full items-center justify-center"
-      style={{ paddingTop: titleBarHeight() }}
+      style={centerBelowTitleBar()}
     >
       <TitleBarGap />
       <View
@@ -187,7 +188,7 @@ export function CoverViewer(props: { open: boolean; coverArt?: string; title: st
       <Button
         testID="cover-viewer-close"
         accessibilityLabel={t("action.close")}
-        style={{ top: titleBarHeight() + 16 }}
+        style={{ top: titleBarHeight() + systemBarInsets().top + 16 }}
         class="absolute right-4 size-10 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 active:bg-white/25"
         onPress={() => props.onClose()}
       >

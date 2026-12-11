@@ -6,6 +6,7 @@ import { Animate, enterFrom } from "../components/motion";
 import { ServerForm } from "../components/server-form";
 import { locale, LOCALE_OPTIONS, setLocale, t } from "../i18n";
 import { glassPanelStyle, isDark, isGlass, pageBgClass } from "../lib/glass";
+import { sheetBottomClass } from "../lib/system-bars";
 import { ACCENT_HUES, accent, isMonoAccent } from "../state/settings";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
@@ -52,7 +53,7 @@ function LanguageSelect() {
       items={LOCALE_OPTIONS.map((option) => ({ value: option.value, title: option.label }))}
       align="end"
       offset={4}
-      popupClass="min-w-44 rounded-(--radius) border border-border bg-popover p-1 shadow-lg"
+      popupClass={`min-w-44 rounded-(--radius) border border-border bg-popover p-1 shadow-lg ${sheetBottomClass}`}
       listClass="gap-0.5"
       itemClass="group cursor-pointer rounded-md px-3 py-2.5 focus:bg-accent selected:bg-primary/15"
       renderItem={(item) => (

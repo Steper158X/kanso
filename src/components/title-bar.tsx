@@ -1,5 +1,6 @@
 import { View, type JSX, type StyleProp, type ViewStyle } from "nsh";
 import { Dialog } from "nsh/base";
+import { systemBarInsets } from "../lib/system-bars";
 import { titleBarHeight } from "../lib/title-bar";
 
 /**
@@ -31,10 +32,12 @@ export function belowTitleBar(): ViewStyle {
 
 /**
  * On a full-window `Dialog` that centers its panel: centers it in the area below the header, over
- * its `belowTitleBar()` backdrop. `padding` is the Dialog's own top padding, which this replaces.
+ * its `belowTitleBar()` backdrop. `padding` is the Dialog's own top and bottom padding, which this
+ * replaces; on Android it also keeps the panel clear of the status and navigation bars.
  */
 export function centerBelowTitleBar(padding = 0): ViewStyle {
-  return { paddingTop: titleBarHeight() + padding };
+  const bars = systemBarInsets();
+  return { paddingTop: titleBarHeight() + bars.top + padding, paddingBottom: bars.bottom + padding };
 }
 
 /**
