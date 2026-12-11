@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, m, useInView, useIsPresent, useMotionValue } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Disc3, LibraryBig, Pause, Play, Settings2 } from 'lucide-react';
+import { Album, ChevronLeft, ChevronRight, Disc3, LibraryBig, Pause, Play, Settings2 } from 'lucide-react';
 import { screenshots } from './screenshots';
 
-const views = [['home', LibraryBig], ['playing', Disc3], ['settings', Settings2]];
+const views = [['home', LibraryBig], ['album', Album], ['playing', Disc3], ['settings', Settings2]];
 const slideSeconds = 6.5;
 const wrap = (index) => (index + views.length) % views.length;
 const formatNumber = (index) => String(index).padStart(2, '0');

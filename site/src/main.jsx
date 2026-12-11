@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LazyMotion, MotionConfig, domAnimation, m, useSpring, useTransform } from 'framer-motion';
+import { LazyMotion, MotionConfig, domAnimation, m } from 'framer-motion';
 import {
-  ArrowDown, ArrowDownToLine, ArrowRight, ArrowUpRight, AudioLines, Disc3, Github,
+  Images, ArrowDownToLine, ArrowRight, ArrowUpRight, AudioLines, Disc3, Github,
   HardDriveDownload, Monitor, Moon, Server, ShieldCheck, Smartphone, Sun, Terminal,
 } from 'lucide-react';
 import appIcon from '../../assets/icon.svg';
 import { copy } from './copy';
 import { Gallery } from './Gallery';
-import { screenshots } from './screenshots';
+import { screenshots, setup } from './screenshots';
 import './styles.css';
 
 const project = 'https://github.com/Steper158X/kanso';
@@ -109,6 +109,7 @@ function Header({ t, language, theme, changeLanguage, toggleTheme }) {
           <a href="#download">{t.downloadLink}</a>
         </nav>
         <div className="preferences" role="group" aria-label={t.controls}>
+          <a className="repo" href={project} aria-label="GitHub"><Github size={19} /></a>
           <div className="languages" role="group" aria-label={t.language}>
             <button type="button" lang="en" aria-label="EN (English)" aria-pressed={language === 'en'} onClick={() => changeLanguage('en')}>EN</button>
             <button type="button" lang="th" aria-label="ภาษาไทย" aria-pressed={language === 'th'} onClick={() => changeLanguage('th')}>ไทย</button>
@@ -122,10 +123,10 @@ function Header({ t, language, theme, changeLanguage, toggleTheme }) {
   );
 }
 
-function PlatformList({ t, labelled = false }) {
+function PlatformList({ t }) {
   return (
     <div className="platforms">
-      {labelled && <span className="platform-label">{t.platforms}</span>}
+
       <ul role="list" aria-label={t.platforms}>
         {platforms.map(([name, Icon]) => <li key={name}><Icon size={15} aria-hidden="true" />{name}</li>)}
       </ul>
@@ -134,25 +135,6 @@ function PlatformList({ t, labelled = false }) {
 }
 
 function Hero({ t, language, reduced }) {
-  const cursorX = useSpring(0, { stiffness: 160, damping: 24 });
-  const cursorY = useSpring(0, { stiffness: 160, damping: 24 });
-  const sheenX = useTransform(cursorX, [-0.5, 0.5], [-85, 85]);
-  const sheenY = useTransform(cursorY, [-0.5, 0.5], [-60, 60]);
-  const tiltX = useTransform(cursorY, [-0.5, 0.5], [3, -3]);
-  const tiltY = useTransform(cursorX, [-0.5, 0.5], [-4, 4]);
-
-  function followPointer(event) {
-    if (reduced || event.pointerType !== 'mouse') return;
-    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    cursorX.set((event.clientX - left) / width - 0.5);
-    cursorY.set((event.clientY - top) / height - 0.5);
-  }
-
-  function resetPointer() {
-    cursorX.set(0);
-    cursorY.set(0);
-  }
-
   const enter = (delay, y = 12) => reduced ? {} : {
     initial: { opacity: 0, y },
     animate: { opacity: 1, y: 0 },
@@ -160,25 +142,23 @@ function Hero({ t, language, reduced }) {
   };
 
   return (
-    <section className="hero shell" aria-labelledby="hero-heading">
-      <m.div className="hero-copy" {...enter(0)}>
-        <p className="eyebrow"><span className="signal" aria-hidden="true" />{t.eyebrow}</p>
-        <h1 id="hero-heading">{t.heroFirst}<br /><span>{t.heroSecond}</span></h1>
+    <section className="hero" aria-labelledby="hero-heading">
+      <svg className="birds" aria-hidden="true" viewBox="0 0 170 80">
+        {[[10,40,.7],[54,23,1],[90,38,.5],[118,14,.65],[147,6,.4],[37,62,.46]].map(([x,y,k]) =>
+          <path key={x} transform={`translate(${x} ${y}) scale(${k}) rotate(-12)`} fill="currentColor" d="M0 0Q9 0 13 6Q17 1 26 2Q17 3 13 9Q8 3 0 0" />)}
+      </svg>
+      <m.div className="hero-copy shell" {...enter(0)}>
+        <p className="eyebrow"><AudioLines size={19} aria-hidden="true" />{t.eyebrow}</p>
+        <h1 id="hero-heading">{t.heroFirst}{' '}<span>{t.heroSecond}</span></h1>
         <p className="hero-description">{t.heroBody}</p>
         <div className="actions">
           <a className="button button-primary" href="#download"><ArrowDownToLine size={18} aria-hidden="true" />{t.getKanso}</a>
-          <a className="button button-text" href="#screenshots">{t.seeKanso}<ArrowDown size={16} aria-hidden="true" /></a>
+          <a className="button button-text" href="#screenshots"><Images size={17} aria-hidden="true" />{t.seeKanso}</a>
         </div>
-        <PlatformList t={t} labelled />
+        <PlatformList t={t} />
       </m.div>
-      <m.figure className="hero-art" {...enter(0.1, 17)} onPointerMove={followPointer} onPointerLeave={resetPointer}>
-        <figcaption className="art-label"><span><AudioLines size={16} aria-hidden="true" />{t.heroLabel}</span><span className="art-index" aria-hidden="true">A / 01</span></figcaption>
-        <div className="art-pattern" aria-hidden="true" />
-        <m.div className="art-sheen" style={reduced ? undefined : { x: sheenX, y: sheenY }} aria-hidden="true" />
-        <m.div className="hero-screen" style={reduced ? undefined : { rotateX: tiltX, rotateY: tiltY, transformPerspective: 900 }}>
-          <img src={screenshots[language].playing} alt={t.heroAlt} width="1280" height="800" fetchPriority="high" />
-        </m.div>
-        <div className="art-footer" aria-hidden="true"><span>33⅓ RPM</span><div /><Disc3 size={21} /></div>
+      <m.figure className="hero-art" {...enter(0.12, 24)}>
+        <img src={screenshots[language].home} alt={t.gallery.home.alt} width="1280" height="800" fetchPriority="high" />
       </m.figure>
     </section>
   );
@@ -200,12 +180,43 @@ function Features({ t, reduced }) {
               initial={reduced ? false : { opacity: 0.75, y: 13 }}
               whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }}
               transition={{ duration: reduced ? 0 : 0.5, delay: reduced ? 0 : index * 0.07, ease }}>
-              <div className="feature-top" aria-hidden="true"><span className="feature-icon"><Icon size={23} strokeWidth={1.7} /></span><span>0{index + 1}</span></div>
+              <div className="feature-top" aria-hidden="true"><span className="feature-icon"><Icon size={23} strokeWidth={1.7} /></span><div className="wave">{Array.from({length: 42}, (_, i) => <i key={i} style={{height: (12 + 80 * Math.sin((i + index * 7) / 8) ** 2 * Math.cos(i * 3.9) ** 2) + '%'}} />)}</div></div>
               <h3>{title}</h3>
               <p>{body}</p>
             </m.article>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+function GettingStarted({ t, language }) {
+  return (
+    <section className="shell section guide" id="setup" aria-labelledby="guide-heading">
+      <div className="section-intro">
+        <p className="eyebrow section-mark">{t.guideLabel}</p>
+        <h2 id="guide-heading">{t.guideHeading}</h2>
+        <p>{t.guideIntro}</p>
+        <a className="guide-link" href="https://www.navidrome.org/docs/installation/">
+          {t.serverLink}<ArrowUpRight size={16} aria-hidden="true" />
+        </a>
+      </div>
+      <div className="guide-layout">
+        <div>
+          <h3><a className="guide-link" href={releases + '/latest'}>{t.installerHeading}<ArrowUpRight size={19} aria-hidden="true" /></a></h3>
+          <dl>
+            {platforms.map(([name, Icon]) => (
+              <div key={name}>
+                <dt><Icon size={17} aria-hidden="true" />{name}</dt>
+                <dd>{t.installers[name]}</dd>
+              </div>
+            ))}
+          </dl>
+          <h3>{t.connectHeading}</h3>
+          <p>{t.connectBody}</p>
+        </div>
+        <img src={setup[language]} alt={t.setupAlt} width="1280" height="800" loading="lazy" />
       </div>
     </section>
   );
@@ -229,7 +240,7 @@ function Download({ t, reduced }) {
             <a className="button button-primary" href={releases + '/latest'}><ArrowDownToLine size={18} aria-hidden="true" />{t.getKanso}</a>
             <a className="button button-text" href={releases}>{t.releases}<ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
-          <PlatformList t={t} />
+          <a className="guide-link" href="#setup">{t.installerHeading}<ArrowRight size={16} aria-hidden="true" /></a>
         </div>
       </div>
     </section>
@@ -263,6 +274,7 @@ function App() {
           <Hero t={t} language={preferences.language} reduced={reduced} />
           <Features t={t} reduced={reduced} />
           <Gallery t={t} language={preferences.language} reduced={reduced} />
+          <GettingStarted t={t} language={preferences.language} />
           <Download t={t} reduced={reduced} />
         </main>
         <Footer t={t} />
