@@ -37,8 +37,8 @@ export function LikeButton(props: { song: Song; size?: number; class?: string })
 }
 
 /**
- * One song in a list: number or cover, title and artists, and the length. The
- * heart follows the title: always for a liked song, otherwise only while the
+ * One song in a list: number or cover, title and artists, the heart and the
+ * length. The heart shows always for a liked song, otherwise only while the
  * pointer is over the row. A press plays it (`onPlay`); a right click or long
  * press opens its menu.
  */
@@ -91,14 +91,12 @@ export function TrackRow(props: {
           <Cover id={props.song.coverArt} size={96} class="size-11 rounded-md" />
         </If>
         <View class="flex-1">
-          <View class="flex-row items-center gap-1">
-            <Text class={`shrink line-clamp-1 ${current() ? "text-primary" : "text-foreground"}`}>{props.song.title}</Text>
-            <If when={hovered() || player.isStarred(props.song)}>
-              <LikeButton song={props.song} size={14} class="rounded-full p-0.5 active:bg-muted" />
-            </If>
-          </View>
+          <Text class={`line-clamp-1 ${current() ? "text-primary" : "text-foreground"}`}>{props.song.title}</Text>
           <Text class="line-clamp-1 text-xs text-muted-foreground">{artistLine(props.song)}</Text>
         </View>
+        <If when={hovered() || player.isStarred(props.song)}>
+          <LikeButton song={props.song} class="rounded-full p-1.5 active:bg-muted" />
+        </If>
         <Text class="text-xs text-muted-foreground">{formatTime(props.song.duration)}</Text>
       </View>
     </View>
