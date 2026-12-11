@@ -128,6 +128,8 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   const waiting = () => Boolean(lyrics()?.synced) && active() < 0;
   /** The pointer is over the lyrics: every line is sharp. */
   const hovered = signal(false);
+  /** The line under the pointer, or -1: while hovering, only it and the sung line are drawn at full brightness. */
+  const hoveredLine = signal(-1);
   /** Blur of a line, in px: none on the sung line, while hovered, or for unsynced lyrics. */
   const blurOf = (index: number) => {
     const max = LYRICS_BLUR_MAX[lyricsBlur()];
@@ -162,7 +164,9 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
       padding: BLUR_ROOM,
       margin: -BLUR_ROOM,
       filter: `blur(${blurOf(index)}px)`,
-      opacity: (hovered() || sung || (current < 0 && !waiting()) ? 1 : near ? 0.6 : 0.4) * edgeFade(index),
+      opacity: (hovered()
+        ? sung || index === hoveredLine() ? 1 : 0.4
+        : sung || (current < 0 && !waiting()) ? 1 : near ? 0.6 : 0.4) * edgeFade(index),
       transform: [{ scale: sung && props.large ? 1.04 : 1 }],
       transformOrigin: "left center",
       transitionProperty: "filter, opacity, transform",
@@ -241,6 +245,8 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
         return <View
           class={line().start !== undefined ? "cursor-pointer" : undefined}
           style={lineStyle(index())}
+          onMouseEnter={() => hoveredLine.set(index())}
+          onMouseLeave={() => { if (hoveredLine() === index()) hoveredLine.set(-1); }}
           onLayout={({ bounds }) => measureLine(index(), bounds.origin.y, bounds.size.height)}
           onPress={() => {
             const start = line().start;
