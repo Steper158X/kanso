@@ -58,10 +58,12 @@ test("searches, plays, likes and adds a song to a playlist", async () => {
   await app.press("id:song-s1");
   await app.waitUntil(() => app.audio().some((call) => call.command === "open" && String(call.src).includes("id=s1")));
 
+  // The heart shows while the pointer is over the row; the menu opens on a right click.
+  await app.hover("id:track-s1");
   await app.press("id:like-s1");
   await app.waitUntil(() => app.requests().some((request) => request.url.includes("/rest/star") && request.url.includes("id=s1")));
 
-  await app.press("id:menu-s1");
+  await app.rightClick("id:song-s1");
   await app.press("text:Add to playlist");
   await app.waitFor("id:add-to-p1");
   await app.press("id:add-to-p1");
@@ -69,18 +71,18 @@ test("searches, plays, likes and adds a song to a playlist", async () => {
     app.requests().some((request) => request.url.includes("updatePlaylist") && `${request.url}${request.body ?? ""}`.includes("s1")),
   );
 
-  await app.press("id:menu-s1");
+  await app.rightClick("id:song-s1");
   await app.press("text:Song info");
   await app.waitFor("id:song-info >> text:320 kbps");
   expect(app.texts()).toContain("MP3 · audio/mpeg");
   await app.press("id:song-info >> text:Close");
 
-  await app.press("id:menu-s1");
+  await app.rightClick("id:song-s1");
   await app.press("text:Rating");
   await app.press("text:4 stars");
   await app.waitUntil(() => app.requests().some((request) => request.url.includes("setRating") && request.url.includes("rating=4")));
 
-  await app.press("id:menu-s1");
+  await app.rightClick("id:song-s1");
   await app.press("text:Share");
   await app.waitFor("id:share-create");
 });
