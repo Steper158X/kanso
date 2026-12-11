@@ -84,11 +84,14 @@ export function PlayerBar() {
     if (!floating()) {
       return `shrink-0 border-t border-border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] ${isGlass() ? "" : "bg-card"}`;
     }
+    const surface = isGlass()
+      ? ""
+      : platform.os === "linux"
+        ? "border-border bg-card"
+        : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
     if (regular()) {
-      const surface = isGlass() ? "" : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
       return `absolute inset-x-3 bottom-0 mb-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-2xl border px-4 py-3.5 ${surface}`;
     }
-    const surface = isGlass() ? "" : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
     return `absolute inset-x-2 bottom-2 z-10 overflow-hidden rounded-2xl border ${surface}`;
   };
 

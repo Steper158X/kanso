@@ -383,6 +383,7 @@ test("switches player bar between docked and floating layout", async () => {
   expect(docked?.x).toBe(0);
   expect(docked?.width).toBe(1280);
   expect((docked?.y ?? 0) + (docked?.height ?? 0)).toBe(800);
+  expect(app.viewStyle("id:player-bar")?.backgroundColor).toMatch(/^#[0-9a-f]{6}ff$/i);
 
   await app.press("id:side-settings");
   await app.waitFor("id:settings-player-layout");
@@ -396,6 +397,9 @@ test("switches player bar between docked and floating layout", async () => {
   expect(floating?.x).toBe(12);
   expect(floating?.width).toBe(1256);
   expect((floating?.y ?? 0) + (floating?.height ?? 0)).toBe(788);
+  const floatingBg = app.viewStyle("id:player-bar")?.backgroundColor;
+  expect(floatingBg).toMatch(/^#[0-9a-f]{8}$/i);
+  expect(floatingBg).not.toMatch(/ff$/i);
 
   await app.press("id:side-settings");
   await app.waitFor("id:settings-player-layout-docked");
@@ -426,6 +430,37 @@ test("switches player bar between docked and floating layout", async () => {
   await app.press("id:settings-section-appearance");
   await app.waitFor("id:settings-ui-style");
   expect(app.shows("id:settings-player-layout")).toBe(false);
+});
+
+test("keeps the floating player bar opaque on Linux", async () => {
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    width: 1280,
+    height: 800,
+    network,
+    storage: { "kanso:playerLayout": '"floating"' },
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:side-playlists");
+
+  await app.press("id:side-playlists");
+  await app.waitFor("id:playlist-p1");
+  await app.press("id:playlist-p1");
+  await app.waitFor("id:playlist-play");
+  await app.press("id:playlist-play");
+  await app.waitUntil(() => app.layout("id:player-bar")?.x === 12);
+  expect(app.viewStyle("id:player-bar")?.backgroundColor).toMatch(/^#[0-9a-f]{6}ff$/i);
+
+  await app.hover("id:player-bar");
+  expect(app.viewStyle("id:player-bar")?.backgroundColor).toMatch(/^#[0-9a-f]{6}ff$/i);
+
+  await app.setViewport(360, 640);
+  await app.waitUntil(() => app.layout("id:player-bar")?.x === 8);
+  expect(app.viewStyle("id:player-bar")?.backgroundColor).toMatch(/^#[0-9a-f]{6}ff$/i);
 });
 
 test("desktop player bar arranges 3 columns and drives transport, queue, lyrics and sleep timer", async () => {
