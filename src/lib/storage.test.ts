@@ -14,6 +14,8 @@ test("settings round-trip as JSON", async () => {
 
 test("secrets save, read and delete", async () => {
   const account = secretAccount("s1");
+  // The platform's store outlives a run: clear what an interrupted one left.
+  await deleteSecret(account);
   expect(await getSecret(account)).toBeNull();
   await saveSecret(account, "pw");
   expect(await getSecret(account)).toBe("pw");
@@ -25,6 +27,7 @@ test("passwords kept in Storage by an earlier version move to the credential sto
   // Without a credential store (a Linux CI runner has no Secret Service) passwords stay in memory only.
   if (!(await secretsPersist())) return;
   const { Storage } = await import("nsh");
+  await deleteSecret("server-old");
   await Storage.setItem("kanso:secret:server-old", "legacy-pw");
   expect(await getSecret("server-old")).toBe("legacy-pw");
   expect(await Storage.getItem("kanso:secret:server-old")).toBeNull();
