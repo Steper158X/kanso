@@ -1,7 +1,7 @@
 import { DiscordPresence, Folders, type DriveSpace } from "kanso-native";
 import { formatBytes } from "../lib/format";
 import { appVersion, checkForUpdates, checkForUpdatesQuietly } from "../lib/updates";
-import { effect, horizontalSizeClass, platform, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
+import { effect, horizontalSizeClass, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
@@ -30,6 +30,7 @@ import {
   glassBlur,
   glassBrightness,
   glassBrightnessLight,
+  glassSupported,
   maxBitRate,
   playerLayout,
   preferLocal,
@@ -453,21 +454,23 @@ function AppearanceGroup() {
             ]}
           />
         </View>
-        <View class="gap-2 py-3">
-          <View class="gap-0.5 px-3">
-            <Text class="text-foreground">{t("settings.uiStyle")}</Text>
-            <Text class="text-xs text-muted-foreground">{t("settings.uiStyleHint")}</Text>
+        <If when={glassSupported()}>
+          <View class="gap-2 py-3">
+            <View class="gap-0.5 px-3">
+              <Text class="text-foreground">{t("settings.uiStyle")}</Text>
+              <Text class="text-xs text-muted-foreground">{t("settings.uiStyleHint")}</Text>
+            </View>
+            <Segmented<UiStyle>
+              testID="settings-ui-style"
+              value={uiStyle()}
+              onChange={(value) => uiStyle.set(value)}
+              options={[
+                { value: "standard", label: t("settings.uiStyle.standard") },
+                { value: "glass", label: t("settings.uiStyle.glass") },
+              ]}
+            />
           </View>
-          <Segmented<UiStyle>
-            testID="settings-ui-style"
-            value={uiStyle()}
-            onChange={(value) => uiStyle.set(value)}
-            options={[
-              { value: "standard", label: t("settings.uiStyle.standard") },
-              { value: "glass", label: t("settings.uiStyle.glass") },
-            ]}
-          />
-        </View>
+        </If>
         <View class="gap-2 py-3">
           <Text class="px-3 text-foreground">{t("settings.accent")}</Text>
           <View class="flex-row flex-wrap gap-3 px-3">
@@ -523,17 +526,15 @@ function AppearanceGroup() {
             defaultValue={defaultBrightness()}
             onChange={setBrightness}
           />
-          <If when={platform.os !== "linux"}>
-            <SliderRow
-              testID="settings-glass-blur"
-              label={t("settings.glassBlur")}
-              hint={t("settings.glassBlurHint")}
-              value={glassBlur()}
-              max={MAX_GLASS_BLUR}
-              defaultValue={DEFAULT_GLASS_BLUR}
-              onChange={(value, save) => glassBlur.set(value, save)}
-            />
-          </If>
+          <SliderRow
+            testID="settings-glass-blur"
+            label={t("settings.glassBlur")}
+            hint={t("settings.glassBlurHint")}
+            value={glassBlur()}
+            max={MAX_GLASS_BLUR}
+            defaultValue={DEFAULT_GLASS_BLUR}
+            onChange={(value, save) => glassBlur.set(value, save)}
+          />
         </Group>
       </If>
 

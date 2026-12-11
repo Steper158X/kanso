@@ -1,4 +1,4 @@
-import { horizontalSizeClass, setColorScheme, setTheme, signal, type Accessor } from "nsh";
+import { horizontalSizeClass, platform, setColorScheme, setTheme, signal, type Accessor } from "nsh";
 import { loadFont } from "../lib/fonts";
 import { buildTheme } from "../lib/theme";
 import { readSetting, writeSetting } from "../lib/storage";
@@ -46,6 +46,8 @@ export type CoverShape = "rounded" | "square";
 export type TrackSize = "small" | "medium" | "large";
 /** Surface style: solid panels, or translucent "liquid glass" panels. */
 export type UiStyle = "standard" | "glass";
+/** Whether Liquid Glass is available on this platform (disabled on Linux while GTK 4 lacks backdrop blur). */
+export const glassSupported = () => platform.os !== "linux";
 /** Blur of synced lyric lines around the one being sung. */
 export type LyricsBlur = "off" | "soft" | "strong";
 /** How the albums page loads more: numbered pages, or appending on scroll. */
@@ -148,7 +150,12 @@ export const font = setting<Font>("font", "system", oneOf(FONTS), (value) => {
 });
 export const accent = setting<Accent>("accent", "purple", oneOf(Object.keys(ACCENT_HUES) as Accent[]), () => applyLook());
 const savedPlayerLayout = setting<PlayerLayout>("playerLayout", "docked", oneOf(["docked", "floating"] as const));
-export const uiStyle = setting<UiStyle>("uiStyle", "standard", oneOf(["standard", "glass"] as const), () => applyLook());
+export const uiStyle = setting<UiStyle>(
+  "uiStyle",
+  "standard",
+  (saved, fallback) => (glassSupported() ? oneOf(["standard", "glass"] as const)(saved, fallback) : "standard"),
+  () => applyLook(),
+);
 export const coverShape = setting<CoverShape>("coverShape", "rounded", oneOf(["rounded", "square"] as const));
 export const trackSize = setting<TrackSize>("trackSize", "small", oneOf(["small", "medium", "large"] as const));
 export const albumPaging = setting<AlbumPaging>("albumPaging", "pages", oneOf(["pages", "scroll"] as const));

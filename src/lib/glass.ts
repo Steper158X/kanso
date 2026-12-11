@@ -6,11 +6,12 @@ import {
   glassBlur,
   glassBrightness,
   glassBrightnessLight,
+  glassSupported,
   uiStyle,
 } from "../state/settings";
 
 /** Whether the Liquid Glass display style is currently active. */
-export const isGlass = () => uiStyle() === "glass";
+export const isGlass = () => glassSupported() && uiStyle() === "glass";
 
 /** Whether the resolved appearance is dark. */
 export const isDark = () => colorScheme() === "dark";

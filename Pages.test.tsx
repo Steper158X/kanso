@@ -298,6 +298,30 @@ test("switches display style to Liquid Glass and shows glass controls", async ()
   expect(app.shows("id:settings-glass-blur")).toBe(false);
 });
 
+test("hides Liquid Glass controls and ignores saved glass style on Linux", async () => {
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    width: 1280,
+    height: 800,
+    network,
+    storage: { "kanso:uiStyle": "\"glass\"" },
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:home");
+
+  expect(app.viewStyle("id:home")?.backgroundColor).toBeTruthy();
+
+  await app.press("id:side-settings");
+  await app.waitFor("id:settings-theme");
+  expect(app.shows("id:settings-ui-style")).toBe(false);
+  expect(app.shows("id:settings-glass-brightness")).toBe(false);
+  expect(app.shows("id:settings-glass-blur")).toBe(false);
+});
+
 test("home header shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
   const app = await open("./App.tsx", {
     platform: "windows",
