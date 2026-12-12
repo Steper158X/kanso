@@ -56,6 +56,12 @@ const DAY = 24 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
 /** Index writes wait this long so a page of covers saves it once. */
 const SAVE_DELAY = 2000;
+const BACKGROUND_LIMIT = 4;
+
+type Transfer = {
+  bytes: Promise<Uint8Array | null>;
+  saved: Promise<void>;
+};
 
 export function createCoverCache(deps: CoverCacheDeps = {}) {
   const servers = deps.servers ?? useServers();
@@ -65,7 +71,9 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
   const now = deps.now ?? Date.now;
 
   const index = signal<Record<string, CoverCacheEntry>>({});
-  const pending = new Map<string, Promise<Uint8Array | null>>();
+  const pending = new Map<string, Transfer>();
+  const queued = new Map<string, string>();
+  let background = 0;
   /** When each cover was last shown, kept out of `index` so a lookup during rendering writes no signal. */
   const usedAt: Record<string, number> = {};
   const lastUsed = (key: string, entry: CoverCacheEntry) => usedAt[key] ?? entry.usedAt;
@@ -124,7 +132,7 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
       if (!cover?.url) return null;
       const entry = entryFor(cover.key);
       if (entry && fresh(entry)) touch(cover.key);
-      else if (network().online) void fetchBytes(cover.key, cover.url, root);
+      else if (network().online) queueCover(cover.key, cover.url);
       return entry ? fileUrl(entry.path) : null;
     });
   }
@@ -134,20 +142,44 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
     const entry = untracked(() => entryFor(key));
     const refresh = () => {
       if (!url || !untracked(() => network().online)) return null;
-      return fetchBytes(key, url, untracked(coverCacheEnabled) ? root : null);
+      return fetchCover(key, url, untracked(coverCacheEnabled) ? root : null).bytes;
     };
     if (entry) {
       const bytes = await (fs.readFile ?? nodeFs.readFile)(entry.path).catch(() => null);
       if (bytes?.length) {
         touch(key);
-        if (!untracked(() => fresh(entry))) void refresh();
+        if (url && !untracked(() => fresh(entry))) queueCover(key, url);
         return bytes;
       }
     }
     return refresh();
   }
 
-  function fetchBytes(key: string, url: string, cacheRoot: string | null): Promise<Uint8Array | null> {
+  function queueCover(key: string, url: string) {
+    if (pending.has(key) || queued.has(key)) return;
+    queued.set(key, url);
+    drainQueue();
+  }
+
+  function drainQueue() {
+    if (!root || !untracked(coverCacheEnabled) || !untracked(() => network().online)) {
+      queued.clear();
+      return;
+    }
+    while (background < BACKGROUND_LIMIT) {
+      const next = queued.entries().next();
+      if (next.done) break;
+      const [key, url] = next.value;
+      background++;
+      void fetchCover(key, url, root).saved.finally(() => {
+        background--;
+        drainQueue();
+      });
+    }
+  }
+
+  function fetchCover(key: string, url: string, cacheRoot: string | null): Transfer {
+    queued.delete(key);
     const existing = pending.get(key);
     if (existing) return existing;
     const bytes = Promise.resolve().then(async () => {
@@ -156,8 +188,7 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
       const bytes = new Uint8Array(await response.arrayBuffer());
       return bytes.length ? bytes : null;
     }).catch(() => null);
-    pending.set(key, bytes);
-    void bytes.then(async (data) => {
+    const saved = bytes.then(async (data) => {
       if (!data || !cacheRoot) return;
       const path = `${cacheRoot}/${key}.img`;
       await fs.mkdir(cacheRoot, { recursive: true });
@@ -172,7 +203,9 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
       pending.delete(key);
       if (cacheRoot) revision.update((n) => n + 1);
     });
-    return bytes;
+    const transfer = { bytes, saved };
+    pending.set(key, transfer);
+    return transfer;
   }
 
   /** Removes the least recently used copies until the cache fits `coverCacheMaxMb`. */
@@ -216,6 +249,7 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
 
   /** Deletes every cached cover. */
   async function clear() {
+    queued.clear();
     const entries = Object.values(index());
     let failed = false;
     for (const entry of entries) {
