@@ -408,6 +408,8 @@ export const th: Record<MessageKey, string> = {
   "settings.nowPlayingStyle.classic": "คลาสสิก",
   "settings.nowPlayingStyle.tilt": "ปกเอียง",
   "settings.nowPlayingStyle.cover": "ปกใหญ่",
+  "settings.bigCoverTitle": "แสดงข้อมูลเพลง",
+  "settings.bigCoverTitleHint": "แสดงชื่อเพลง ศิลปิน และอัลบั้มบนปกใหญ่",
   "settings.autoHidePlayer": "ซ่อนแถบเล่นเพลงอัตโนมัติ",
   "settings.autoHidePlayerHint": "ซ่อนแถบเล่นเพลงเมื่อไม่มีเพลงในคิว",
   "settings.coverShape": "มุมภาพปก",

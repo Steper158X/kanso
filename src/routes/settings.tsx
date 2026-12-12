@@ -40,6 +40,7 @@ import {
   neteaseLyrics,
   phoneticLyrics,
   lyricsBlur,
+  bigCoverTitle,
   nowPlayingStyle,
   lyricsBlurSmooth,
   sideLyrics,
@@ -577,6 +578,16 @@ function AppearanceGroup() {
               ]}
             />
           </View>
+          <If when={nowPlayingStyle() === "cover"}>
+            <Row label={t("settings.bigCoverTitle")} hint={t("settings.bigCoverTitleHint")}>
+              <Toggle
+                testID="settings-big-cover-title"
+                checked={bigCoverTitle()}
+                accessibilityLabel={t("settings.bigCoverTitle")}
+                onChange={(checked) => bigCoverTitle.set(checked)}
+              />
+            </Row>
+          </If>
         </Group>
       </If>
     </View>

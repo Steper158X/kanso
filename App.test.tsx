@@ -253,6 +253,26 @@ test("big cover style fills the left side beside the lyrics, and centers the art
   await app.press("id:now-playing-lyrics");
   await app.waitUntil(() => aside() === 0);
   expect(app.shows("id:now-playing-big-cover")).toBe(true);
+  expect(app.shows("id:now-playing-big-title")).toBe(false);
+});
+
+test("big cover style shows the song info when it is turned on", async () => {
+  const app = await open("./App.tsx", {
+    network,
+    width: 1280,
+    height: 800,
+    storage: { "kanso:nowPlayingStyle": "\"cover\"", "kanso:bigCoverTitle": "true" },
+  });
+  await app.waitFor("id:server-url");
+  await app.type("id:server-url", "music.test");
+  await app.type("id:server-username", "me");
+  await app.type("id:server-password", "pw");
+  await app.press("id:server-submit");
+  await app.waitFor("id:newest-album-al1");
+  await app.press("id:newest-album-al1");
+  await app.press("id:song-s1");
+  await app.press("id:player-open");
+  await app.waitFor("id:now-playing-big-title");
 });
 
 test("the tilt style lights the full-screen cover under the pointer, and classic stays still", async () => {

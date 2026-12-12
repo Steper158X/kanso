@@ -15,7 +15,7 @@ import { fetchNetease } from "../lib/netease";
 import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../player/lyrics";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
-import { LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
+import { bigCoverTitle, LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
 import { Cover, coverSource, TiltCover } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
@@ -1051,7 +1051,7 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
                 </View>
               </View>
             </If>
-            <If when={bigCover()}>
+            <If when={bigCover() && bigCoverTitle()}>
               {/* One title that moves with the artwork: under it in the middle, at its foot aside. */}
               <View
                 testID="now-playing-big-title"

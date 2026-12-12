@@ -188,6 +188,8 @@ export const sideLyrics = setting("sideLyrics", false, optIn);
 export const lyricsLineMarker = setting("lyricsLineMarker", false, optIn);
 export const visualizer = setting("visualizer", false, optIn);
 export const nowPlayingStyle = setting<NowPlayingStyle>("nowPlayingStyle", "classic", oneOf(["classic", "tilt", "cover"] as const));
+/** Show the song's title and artist over the artwork in the "big cover" style. */
+export const bigCoverTitle = setting("bigCoverTitle", false, optIn);
 /** Where downloads go; empty means the default folder. */
 export const downloadDir = setting("downloadDir", "", text);
 /** Play a downloaded copy instead of streaming when one exists. */

@@ -408,6 +408,8 @@ export const en = {
   "settings.nowPlayingStyle.classic": "Classic",
   "settings.nowPlayingStyle.tilt": "Tilt",
   "settings.nowPlayingStyle.cover": "Big cover",
+  "settings.bigCoverTitle": "Show song info",
+  "settings.bigCoverTitleHint": "Show the title, artist and album over the big cover.",
   "settings.autoHidePlayer": "Auto-hide player bar",
   "settings.autoHidePlayerHint": "Hide the player bar while the queue is empty.",
   "settings.coverShape": "Cover corners",
