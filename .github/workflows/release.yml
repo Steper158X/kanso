@@ -1,20 +1,25 @@
 # Builds a signed release when a version tag (v1.2.3) is pushed and publishes
 # it as a GitHub release: what installed apps' updater reads (latest.json).
-# Linux (AppImage, .deb, .rpm) is packaged on an Ubuntu runner first; the
-# Windows job adds it to the release with the Windows and Android packages.
+# Windows, Linux (AppImage, .deb, .rpm) and Android are built at the same time,
+# each in its own job; "publish" then signs the downloads and latest.json, checks
+# everything (scripts/check-release.ps1) and creates the release. If any build
+# fails, nothing is published.
 # A tag with a suffix (v1.2.3-beta.1), or the "prerelease" input of a manual
 # run, publishes a pre-release instead. If the tag's release already exists
 # (published from a computer with scripts/release.ps1), the build is skipped.
 # A manual run may name a tag that does not exist yet: it builds the commit it
 # was started on and the release creates the tag there. Its optional "title"
 # and "notes" inputs replace the default title and the tag-based notes.
+# With the "dry_run" input a manual run does all of that except publishing: it
+# builds the commit it was started on, even when the tag or its release exists,
+# and creates no tag, release or channel change.
 #
 # Repository secrets (Settings → Secrets and variables → Actions), from the
-# keys folder scripts/release.ps1 uses (~/.kanso-keys):
-#   KANSO_UPDATE_SECRET       the contents of update.secret (signs latest.json)
-#   KANSO_KEYSTORE_BASE64     kanso-release.jks as base64 (the Android release key)
-#   KANSO_KEYSTORE_PASSWORD   the keystore's password
-#   KANSO_FILES_KEY           the contents of files.pem (a .sig beside each download)
+# keys folder scripts/release.ps1 uses (~/.kanso-keys), and the one job each is for:
+#   KANSO_UPDATE_SECRET       publish: the contents of update.secret (signs latest.json)
+#   KANSO_FILES_KEY           publish: the contents of files.pem (a .sig beside each download)
+#   KANSO_KEYSTORE_BASE64     android: kanso-release.jks as base64 (the Android release key)
+#   KANSO_KEYSTORE_PASSWORD   android: the keystore's password
 name: Release
 
 on:
@@ -35,12 +40,16 @@ on:
       notes:
         description: "Release notes in Markdown (default: the tag message or the commits)"
         required: false
+      dry_run:
+        description: "Dry run: build, sign and check everything, publish nothing"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 env:
@@ -50,23 +59,32 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # to see draft releases; this job only reads
     outputs:
-      exists: ${{ steps.plan.outputs.exists }}
+      build: ${{ steps.plan.outputs.build }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       ref: ${{ steps.plan.outputs.ref }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE_INPUT: ${{ inputs.prerelease }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "::notice::Dry run of $TAG on $GITHUB_SHA: nothing is published."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::notice::Release $TAG already exists: nothing to build."
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
             echo "ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Tag $TAG does not exist yet: building $GITHUB_SHA, the release will create the tag there."
@@ -78,9 +96,43 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: actions/checkout@v4
+        if: steps.plan.outputs.build == 'true'
+        with:
+          ref: ${{ steps.plan.outputs.ref }}
+
+      - name: Check the tag matches nsh.json
+        id: version
+        if: steps.plan.outputs.build == 'true'
+        run: |
+          version="$(jq -r .version nsh.json)"
+          if [[ "v$version" != "$TAG" ]]; then
+            echo "::error::Tag $TAG does not match nsh.json version $version: raise \"version\" and \"build\" in nsh.json, commit, then tag v$version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Only whether each is set: the values go to the job that needs them.
+      - name: Check the signing secrets are set
+        if: steps.plan.outputs.build == 'true'
+        env:
+          KANSO_UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET != '' }}
+          KANSO_FILES_KEY: ${{ secrets.KANSO_FILES_KEY != '' }}
+          KANSO_KEYSTORE_BASE64: ${{ secrets.KANSO_KEYSTORE_BASE64 != '' }}
+          KANSO_KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD != '' }}
+        run: |
+          missing=()
+          for name in KANSO_UPDATE_SECRET KANSO_FILES_KEY KANSO_KEYSTORE_BASE64 KANSO_KEYSTORE_PASSWORD; do
+            [[ "${!name}" == "true" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing repository secrets: ${missing[*]}"
+            exit 1
+          fi
+
   linux:
     needs: plan
-    if: needs.plan.outputs.exists != 'true'
+    if: needs.plan.outputs.build == 'true'
     # GTK 4.14+: Ubuntu 24.04. The packages run on that or newer distributions.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -126,9 +178,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  release:
-    needs: [plan, linux]
-    if: needs.plan.outputs.exists != 'true'
+  windows:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -139,26 +191,46 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.ref }}
 
-      - name: Check the tag matches nsh.json
-        run: |
-          $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne $env:TAG) {
-            throw "Tag $env:TAG does not match nsh.json version ${version}: raise ""version"" and ""build"" in nsh.json, commit, then tag v$version."
-          }
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Check the signing secrets
-        env:
-          UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
-          KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
-          FILES_KEY: ${{ secrets.KANSO_FILES_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/kanso-native
+
+      - name: Install nsh
         run: |
-          $missing = @()
-          if (-not $env:FILES_KEY) { $missing += "KANSO_FILES_KEY" }
-          if (-not $env:UPDATE_SECRET) { $missing += "KANSO_UPDATE_SECRET" }
-          if (-not $env:KEYSTORE) { $missing += "KANSO_KEYSTORE_BASE64" }
-          if (-not $env:KEYSTORE_PASSWORD) { $missing += "KANSO_KEYSTORE_PASSWORD" }
-          if ($missing) { throw "Missing repository secrets: $($missing -join ', ')." }
+          irm https://nsh.dev/install.ps1 | iex
+          Add-Content $env:GITHUB_PATH (Join-Path $env:LOCALAPPDATA "nsh\bin")
+
+      - name: Install Inno Setup (the Windows installer)
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Package Windows
+        run: ./scripts/release.ps1 -Only Windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            .nsh/release/${{ needs.plan.outputs.version }}-windows/*-windows-*.zip
+            .nsh/release/${{ needs.plan.outputs.version }}-windows/*-setup.exe
+          include-hidden-files: true # .nsh
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -178,28 +250,57 @@ jobs:
           irm https://nsh.dev/install.ps1 | iex
           Add-Content $env:GITHUB_PATH (Join-Path $env:LOCALAPPDATA "nsh\bin")
 
-      - name: Install Inno Setup (the Windows installer)
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-
-      - name: Write the signing keys
+      - name: Write the Android signing key
         env:
-          UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
           KEYSTORE: ${{ secrets.KANSO_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KANSO_KEYSTORE_PASSWORD }}
-          FILES_KEY: ${{ secrets.KANSO_FILES_KEY }}
         run: |
           $keys = Join-Path $env:RUNNER_TEMP "kanso-keys"
           New-Item -ItemType Directory -Force $keys | Out-Null
-          [IO.File]::WriteAllText((Join-Path $keys "update.secret"), $env:UPDATE_SECRET.Trim())
           [IO.File]::WriteAllBytes((Join-Path $keys "kanso-release.jks"), [Convert]::FromBase64String(($env:KEYSTORE -replace '\s', '')))
           [IO.File]::WriteAllText((Join-Path $keys "secrets.env"), "NSH_KEYSTORE_PASSWORD=$($env:KEYSTORE_PASSWORD.Trim())")
-          [IO.File]::WriteAllText((Join-Path $keys "files.pem"), $env:FILES_KEY.Trim() + "`n")
+
+      # The windows job runs the tests, and publish waits for it.
+      - name: Package Android
+        run: ./scripts/release.ps1 -Only Android -SkipTests -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys")
+
+      - name: Remove the Android signing key
+        if: always()
+        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP "kanso-keys") -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: .nsh/release/${{ needs.plan.outputs.version }}-android/*.apk
+          include-hidden-files: true # .nsh
+          if-no-files-found: error
+          retention-days: 7
+
+  # Without one of the three builds this job is skipped.
+  publish:
+    needs: [plan, windows, linux, android]
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - name: Install nsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          Add-Content $env:GITHUB_PATH (Join-Path $env:LOCALAPPDATA "nsh\bin")
 
       - uses: actions/download-artifact@v4
         with:
-          name: linux
-          path: ${{ runner.temp }}/linux
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
 
       - name: Release notes
         env:
@@ -220,12 +321,24 @@ jobs:
           Set-Content -Encoding utf8 (Join-Path $env:RUNNER_TEMP "notes.md") $message
           $global:LASTEXITCODE = 0
 
-      - name: Build, sign and publish
+      - name: Write the signing keys
         env:
-          GH_TOKEN: ${{ github.token }}
+          UPDATE_SECRET: ${{ secrets.KANSO_UPDATE_SECRET }}
+          FILES_KEY: ${{ secrets.KANSO_FILES_KEY }}
+        run: |
+          $keys = Join-Path $env:RUNNER_TEMP "kanso-keys"
+          New-Item -ItemType Directory -Force $keys | Out-Null
+          [IO.File]::WriteAllText((Join-Path $keys "update.secret"), $env:UPDATE_SECRET.Trim())
+          [IO.File]::WriteAllText((Join-Path $keys "files.pem"), $env:FILES_KEY.Trim() + "`n")
+
+      # A dry run gets no -Publish, and no token to publish with.
+      - name: Sign, check and publish
+        env:
+          GH_TOKEN: ${{ !inputs.dry_run && github.token || '' }}
+          DRY_RUN: ${{ inputs.dry_run }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           TITLE: ${{ inputs.title }}
-        run: ./scripts/release.ps1 -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys") -Notes (Join-Path $env:RUNNER_TEMP "notes.md") -Linux (Join-Path $env:RUNNER_TEMP "linux") -Publish -Prerelease:($env:PRERELEASE -eq "true") -Title "$env:TITLE"
+        run: ./scripts/release.ps1 -Keys (Join-Path $env:RUNNER_TEMP "kanso-keys") -Notes (Join-Path $env:RUNNER_TEMP "notes.md") -Packages (Join-Path $env:RUNNER_TEMP "packages") -Publish:($env:DRY_RUN -ne "true") -Prerelease:($env:PRERELEASE -eq "true") -Title "$env:TITLE"
 
       - name: Remove the signing keys
         if: always()

@@ -16,6 +16,14 @@
   Losing update.secret or the keystore means installed apps can no longer
   update: back up that folder somewhere safe (a password manager, an offline drive).
 
+  -Only builds one platform's packages without publishing anything, and
+  -Packages signs (and with -Publish, publishes) packages built that way. The
+  release workflow builds the platforms on separate runners like this, so each
+  runner has only the keys it needs: none for Windows, the keystore and
+  secrets.env for Android, update.secret and files.pem for -Packages.
+
+  Every release is checked with scripts/check-release.ps1 before it is published.
+
   Before each release, raise "version" (semver) and "build" in nsh.json.
 
   -Prerelease publishes a GitHub pre-release (also implied by a version with a
@@ -30,12 +38,17 @@
   ./scripts/release.ps1 -Publish -Prerelease -Title "Kanso 0.0.1 Beta"
   ./scripts/release.ps1 -Notes CHANGES.md -SkipTests
   ./scripts/release.ps1 -Linux .\linux-out -Publish   # with scripts/package-linux.sh's output
+  ./scripts/release.ps1 -Only Windows   # build into .nsh/release/<version>-windows
+  ./scripts/release.ps1 -Only Android -SkipTests
+  ./scripts/release.ps1 -Packages .\packages   # all seven packages, from all three platforms
 #>
 param(
   [string]$Keys = (Join-Path $env:USERPROFILE ".kanso-keys"),
   [string]$Notes,
   [string]$Title,
   [string]$Linux,
+  [ValidateSet("Windows", "Android")][string]$Only,
+  [string]$Packages,
   [switch]$Publish,
   [switch]$Prerelease,
   [switch]$SkipTests
@@ -44,6 +57,12 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+. (Join-Path $PSScriptRoot "openssl.ps1")
+
+if ($Only -and ($Packages -or $Linux -or $Publish)) { throw "-Only builds one platform: use it without -Packages, -Linux and -Publish." }
+if ($Packages -and $Linux) { throw "-Packages already has the Linux packages: use it without -Linux." }
+$buildWindows = -not $Packages -and $Only -ne "Android"
+$buildAndroid = -not $Packages -and $Only -ne "Windows"
 
 function Invoke-Step([string]$name, [scriptblock]$block) {
   Write-Host "==> $name" -ForegroundColor Cyan
@@ -79,16 +98,6 @@ function Compare-SemVer([string]$a, [string]$b) {
   return [Math]::Sign($idsA.Count - $idsB.Count)
 }
 
-# OpenSSL: on PATH (GitHub's Windows runners), else the one Git for Windows ships.
-function Get-OpenSsl {
-  $command = Get-Command openssl -ErrorAction SilentlyContinue
-  if ($command) { return $command.Source }
-  foreach ($candidate in "$env:ProgramFiles\Git\usr\bin\openssl.exe", "$env:ProgramFiles\Git\mingw64\bin\openssl.exe") {
-    if (Test-Path $candidate) { return $candidate }
-  }
-  throw "OpenSSL not found: install Git for Windows or put openssl on PATH."
-}
-
 # gh's output, or $null when it fails (a missing release, say). Windows
 # PowerShell turns a native command's stderr into errors that "Stop" throws.
 function Invoke-GhQuiet {
@@ -98,11 +107,16 @@ function Invoke-GhQuiet {
   $output
 }
 
-foreach ($file in "update.secret", "kanso-release.jks", "secrets.env", "files.pem") {
+$keyFiles = @()
+if (-not $Only) { $keyFiles += "update.secret", "files.pem" }
+if ($buildAndroid) { $keyFiles += "kanso-release.jks", "secrets.env" }
+foreach ($file in $keyFiles) {
   if (-not (Test-Path (Join-Path $Keys $file))) { throw "Missing $file in $Keys" }
 }
-foreach ($line in Get-Content (Join-Path $Keys "secrets.env")) {
-  if ($line -match '^\s*([A-Z_]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] }
+if ($buildAndroid) {
+  foreach ($line in Get-Content (Join-Path $Keys "secrets.env")) {
+    if ($line -match '^\s*([A-Z_]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] }
+  }
 }
 
 $app = Get-Content nsh.json -Raw | ConvertFrom-Json
@@ -112,21 +126,39 @@ $tag = "v$version"
 if ($version -match '-') { $Prerelease = $true }
 if (-not $Title) { $Title = "Kanso $version" }
 $out = Join-Path $root ".nsh/release/$version"
+if ($Only) { $out += "-$($Only.ToLowerInvariant())" }
+if ($Packages) {
+  $Packages = (Resolve-Path $Packages).Path
+  if ("$Packages\".StartsWith([IO.Path]::GetFullPath($out) + "\", "OrdinalIgnoreCase")) { throw "-Packages cannot be in ${out}: it is cleared first." }
+}
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 
-Invoke-Step "type check" { nsh check }
-if (-not $SkipTests) { Invoke-Step "tests" { nsh test } }
+$apkName = "Kanso-$version.apk"
+if ($Packages) {
+  $Linux = $Packages
+  $built = @("*-$version-windows-*.zip", "*-setup.exe", $apkName | ForEach-Object {
+    $found = @(Get-ChildItem $Packages -File -Filter $_)
+    if ($found.Count -ne 1) { throw "Expected one $_ in $Packages (built for another version?)" }
+    $found
+  })
+  $built | ForEach-Object { Copy-Item $_.FullName $out }
+} else {
+  Invoke-Step "type check" { nsh check }
+  if (-not $SkipTests) { Invoke-Step "tests" { nsh test } }
+}
 
-Invoke-Step "package Windows" { nsh package --target windows -o $out }
-Invoke-Step "package Android" {
-  nsh package --target android -o $out --keystore (Join-Path $Keys "kanso-release.jks") --key-alias kanso
+if ($buildWindows) { Invoke-Step "package Windows" { nsh package --target windows -o $out } }
+if ($buildAndroid) {
+  Invoke-Step "package Android" {
+    nsh package --target android -o $out --keystore (Join-Path $Keys "kanso-release.jks") --key-alias kanso
+  }
 }
 
 # The updater's archive is <Name>-<version>-windows-<arch>.zip; the installer is
 # for first installs (the updater replaces what either one installed).
 $archives = @(Get-ChildItem $out -File -Filter "*-$version-*.zip")
-if (-not $archives) { throw "nsh package wrote no update archive (is nsh.json's updater set?)" }
+if (-not $archives -and $Only -ne "Android") { throw "nsh package wrote no update archive (is nsh.json's updater set?)" }
 
 # Linux is packaged on Linux (scripts/package-linux.sh): its .tar.gz joins the
 # update archives, the AppImage, .deb and .rpm are for first installs.
@@ -143,11 +175,14 @@ if ($Linux) {
 }
 $apk = Get-ChildItem $out -File -Filter "*.apk" | Select-Object -First 1
 $setup = Get-ChildItem $out -File -Filter "*-setup.exe" | Select-Object -First 1
-if (-not $setup) { Write-Warning "No installer: install Inno Setup 6 (winget install JRSoftware.InnoSetup)." }
+if (-not $setup -and $Only -ne "Android") { Write-Warning "No installer: install Inno Setup 6 (winget install JRSoftware.InnoSetup)." }
 
 # Android cannot install updates itself: the prompt opens the release's APK.
-$apkName = "Kanso-$version.apk"
-if ($apk) { Move-Item $apk.FullName (Join-Path $out $apkName) -Force }
+if ($apk -and $apk.Name -cne $apkName) { Move-Item $apk.FullName (Join-Path $out $apkName) -Force }
+if ($Only) {
+  Write-Host "The $Only packages are in $out" -ForegroundColor Green
+  return
+}
 $base = "https://github.com/$repo/releases/download/$tag"
 $manifestArgs = @($archives.FullName) + @("--entry", $root, "--key", (Join-Path $Keys "update.secret"), "--base-url", $base, "-o", $out)
 if ($apk) { $manifestArgs += @("--link", "android=$base/$apkName") }
@@ -187,6 +222,11 @@ Write-Host ""
 Write-Host "Release $tag is in $out" -ForegroundColor Green
 $assets | ForEach-Object { Write-Host "  $(Split-Path -Leaf $_)" }
 
+Invoke-Step "check the release" { & (Join-Path $PSScriptRoot "check-release.ps1") $out -Complete:([bool]$Packages) }
+
+if (-not $Publish) {
+  Write-Host "Not published (no -Publish): $tag, titled ""$Title""$(if ($Prerelease) { ', a pre-release' })." -ForegroundColor Yellow
+}
 if ($Publish) {
   # The updater reads the release anonymously: the repository (or at least
   # its releases) must be public for installed apps to see it.
