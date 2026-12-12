@@ -22,9 +22,17 @@ mod folders;
 mod media;
 use nsh_core::{JsonValue, fake::Fake, prelude::*};
 
+/// Decoded covers kept in memory, in bytes (nsh's own limit is up to 256 MB).
+/// Covers on screen always stay; the others are read again from the disk cache.
+const DECODED_IMAGES: usize = 32 << 20;
+/// Image files kept in memory as they were read, in bytes (nsh's own limit is 32 MB).
+const ENCODED_IMAGES: usize = 4 << 20;
+
 /// What `kanso-native` exports to TSX.
 #[native_module("kanso-native")]
 fn native(registry: &mut Registry) {
+    nsh_core::image::budget().set_limit(DECODED_IMAGES);
+    nsh_core::image::loader::loader().set_encoded_limit(ENCODED_IMAGES);
     registry.module::<SecureStore>().fake(FAKE_NAME, Arc::new(FakeStore));
     registry.module::<media::MediaControls>().fake(media::FAKE_NAME, Arc::new(media::FakeMedia));
     registry.module::<discord::DiscordPresence>().fake(discord::FAKE_NAME, Arc::new(discord::FakeDiscord));
