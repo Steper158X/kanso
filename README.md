@@ -53,24 +53,41 @@ and your server.
 | 📝 **Lyrics that follow along** | Synced lyrics, with readings under Japanese, Korean and Chinese lines.           |
 | 🌙 **Sleep timer**          | Pause after 15 to 60 minutes, or at an exact time of day.                            |
 | 🎶 **Real playlists**       | Create, edit, drag to reorder and give them your own covers.                         |
-| 🎨 **Make it yours**        | Dark or light, Liquid Glass, 7 accent colors, 4 fonts, and 7 languages.              |
+| 🎨 **Make it yours**        | Dark or light, Liquid Glass, 8 accent colors, 4 fonts, and 7 languages.              |
 | 🔒 **Private by design**    | Passwords live in your system's credential store. No backend, no analytics.          |
 
 ## Screenshots
 
+### Full-screen player
+
+Choose a layout in **Settings → Appearance → Full screen player**.
+
 <p align="center">
-  <img src="docs/screenshots/en/now-playing.webp" alt="Full screen player with large album artwork and playback controls" width="100%" />
-  <br /><sub><b>Now Playing</b>: big artwork, with lyrics and the queue one tap away</sub>
+  <img src="docs/screenshots/en/now-playing.webp" alt="Classic player with the Afterglow cover beside synced lyrics" width="100%" />
+  <br /><sub><b>Classic</b>: follow synced lyrics beside the album artwork</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/en/album.webp" alt="Album page with Play all, Shuffle, rating and the track list" /><p align="center"><sub><b>Album</b>: play, shuffle, star, rate and download</sub></p></td>
-    <td width="50%"><img src="docs/screenshots/en/settings.webp" alt="Settings open on Appearance with theme, style, accent color, font and language" /><p align="center"><sub><b>Settings</b>: make Kanso look the way you like</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/en/tilt.webp" alt="Tilt: artwork leans with the pointer beside the queue" /><p align="center"><sub><b>Tilt</b>: artwork leans with the pointer beside the queue</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/en/cover.webp" alt="Big cover: edge-to-edge artwork on the left, lyrics on the right" /><p align="center"><sub><b>Big cover</b>: edge-to-edge artwork on the left, lyrics on the right</sub></p></td>
   </tr>
 </table>
 
-<sub>Screenshots show the public Navidrome demo server.</sub>
+### Themes and library
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/light.webp" alt="Light: a floating player with teal controls" /><p align="center"><sub><b>Light</b>: a floating player with teal controls</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/en/glass.webp" alt="Liquid Glass: dark theme with a translucent bar and orange controls" /><p align="center"><sub><b>Liquid Glass</b>: dark theme with a translucent bar and orange controls</sub></p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/album.webp" alt="Album page with Play all, Shuffle, rating and the track list" /><p align="center"><sub><b>Album</b>: play, shuffle, star, rate and download</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/en/settings.webp" alt="Settings open on Appearance with theme, display style, accent color and Liquid Glass controls" /><p align="center"><sub><b>Settings</b>: make Kanso look the way you like</sub></p></td>
+  </tr>
+</table>
+
+<sub>Screenshots use sample music data and the public Navidrome demo server.</sub>
 
 ## Features
 
@@ -141,7 +158,7 @@ and your server.
   German and French.
 - **Themes**: dark, light, or follow your system.
 - **Liquid Glass**: translucent panels with adjustable blur and brightness.
-- **Accent colors**: purple, blue, teal, green, orange, red or pink.
+- **Accent colors**: purple, blue, teal, green, orange, red, pink or black and white.
 - **Fonts**: system default, **Inter**, **Prompt** or **Sarabun**, all with
   good Thai support.
 - **Player layout**: dock the player bar at the bottom or let it float.

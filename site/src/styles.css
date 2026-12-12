@@ -223,6 +223,8 @@ h3 { font-size: clamp(23px, 2vw, 32px); margin: 27px 0 12px; letter-spacing: -.0
 }
 .gallery { max-width: 990px; padding-bottom: clamp(2.25rem, 4vw, 3.7rem); }
 .gallery-controls, .gallery-transport { flex-wrap: wrap; }
+.gallery-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gallery-controls button { justify-content: center; }
 .gallery-controls button, .gallery-transport button {
   font-size: 14px;
   font-weight: 700;
@@ -285,7 +287,7 @@ button:hover { color: var(--accent); }
   .hero-art { width: 92%; margin-top: 34px; }
   .feature-grid { grid-template-columns: 1fr; }
   .gallery-caption { font-size: 14px; }
-  .gallery-controls { gap: 5px; }
+  .gallery-controls { gap: 5px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gallery-controls button { padding: 9px 12px; font-size: 13px; }
   .gallery-image, .hero-art { border-radius: 15px; }
   .gallery-image img, .hero-art img { border-radius: 10px; }
@@ -299,7 +301,7 @@ button:hover { color: var(--accent); }
   .actions { gap: 8px; margin: 22px 0 17px; }
   .button { padding: 0 14px; font-size: 13px; min-height: 47px; gap: 6px; }
   .platforms ul { gap: 14px; font-size: 12px; }
-  .gallery-controls button { flex-direction: column; flex: 1; border-radius: 15px; padding-inline: 2px; gap: 4px; }
+  .gallery-controls button { border-radius: 15px; padding-inline: 2px; gap: 4px; }
   .gallery-count { display: none; }
   .download-card { padding: 44px 20px; border-radius: 23px; }
   .section-intro { margin-bottom: 30px; }

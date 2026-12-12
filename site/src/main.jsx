@@ -134,7 +134,8 @@ function PlatformList({ t }) {
   );
 }
 
-function Hero({ t, language, reduced }) {
+function Hero({ t, language, theme, reduced }) {
+  const library = theme === 'light' ? 'light' : 'home';
   const enter = (delay, y = 12) => reduced ? {} : {
     initial: { opacity: 0, y },
     animate: { opacity: 1, y: 0 },
@@ -158,7 +159,7 @@ function Hero({ t, language, reduced }) {
         <PlatformList t={t} />
       </m.div>
       <m.figure className="hero-art" {...enter(0.12, 24)}>
-        <img src={screenshots[language].home} alt={t.gallery.home.alt} width="1280" height="800" fetchPriority="high" />
+        <img src={screenshots[language][library]} alt={t.gallery[library].alt} width="1280" height="800" fetchPriority="high" />
       </m.figure>
     </section>
   );
@@ -271,7 +272,7 @@ function App() {
         <a href="#main" className="skip-link">{t.skip}</a>
         <Header t={t} {...preferences} />
         <main id="main" tabIndex={-1}>
-          <Hero t={t} language={preferences.language} reduced={reduced} />
+          <Hero t={t} language={preferences.language} theme={preferences.theme} reduced={reduced} />
           <Features t={t} reduced={reduced} />
           <Gallery t={t} language={preferences.language} reduced={reduced} />
           <GettingStarted t={t} language={preferences.language} />

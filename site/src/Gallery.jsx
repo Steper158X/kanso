@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, m, useInView, useIsPresent, useMotionValue } from 'framer-motion';
-import { Album, ChevronLeft, ChevronRight, Disc3, LibraryBig, Pause, Play, Settings2 } from 'lucide-react';
+import { Album, ChevronLeft, ChevronRight, Disc3, Layers, Maximize2, Moon, Pause, Play, Settings2, SquareStack, Sun } from 'lucide-react';
 import { screenshots } from './screenshots';
 
-const views = [['home', LibraryBig], ['album', Album], ['playing', Disc3], ['settings', Settings2]];
+const views = [
+  ['home', Moon], ['light', Sun], ['glass', Layers], ['album', Album],
+  ['playing', Disc3], ['tilt', SquareStack], ['cover', Maximize2], ['settings', Settings2],
+];
 const slideSeconds = 6.5;
 const wrap = (index) => (index + views.length) % views.length;
 const formatNumber = (index) => String(index).padStart(2, '0');
@@ -46,11 +49,9 @@ export function Gallery({ t, language, reduced }) {
 
   useEffect(() => {
     if (!inView) return;
-    // Warm the next frames only once the visitor reaches the gallery.
-    for (const url of Object.values(screenshots[language])) {
-      new Image().src = url;
-    }
-  }, [inView, language]);
+    const [next] = views[wrap(index + 1)];
+    new Image().src = screenshots[language][next];
+  }, [inView, language, index]);
 
   useEffect(() => {
     if (!running) return;
