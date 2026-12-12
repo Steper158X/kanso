@@ -1,8 +1,8 @@
 {
   "name": "Kanso",
   "id": "io.github.steper158x.kanso",
-  "version": "0.0.2-beta.3",
-  "build": 4,
+  "version": "0.0.2",
+  "build": 5,
   "icon": {
     "windows": "assets/icon.png",
     "macos": "assets/icon.png",
