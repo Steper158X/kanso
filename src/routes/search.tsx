@@ -32,7 +32,9 @@ export function SearchPage() {
   function type(value: string) {
     input.set(value);
     clearTimeout(timer);
-    timer = setTimeout(() => query.set(value.trim()), 300);
+    const term = value.trim();
+    if (term) timer = setTimeout(() => query.set(term), 300);
+    else query.set("");
   }
   cleanup(() => clearTimeout(timer));
 

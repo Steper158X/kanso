@@ -272,7 +272,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   });
 
   // Side padding of at least BLUR_ROOM: a blurred line reaches that far past its text, and the lyrics clip at their edges.
-  const lineClass = props.large ? "gap-5 px-6" : props.compact ? "gap-2 px-5" : "gap-3 px-6";
+  const lineClass = props.large ? "gap-5 px-6" : props.compact ? "gap-4 px-5" : "gap-3 px-6";
   const lines = () => (
     <Each of={lyrics()?.lines ?? []}>
       {(line, index) => {
@@ -289,7 +289,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
           }}
         >
           <Text
-            class={`${props.large ? "text-3xl" : props.compact ? "text-base" : "text-xl"} font-semibold ${
+            class={`${props.large ? "text-3xl" : props.compact ? "text-2xl" : "text-xl"} font-semibold ${
               index() === active() || (active() < 0 && !waiting()) ? "text-foreground" : "text-foreground/90"
             }`}
           >

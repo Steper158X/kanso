@@ -87,6 +87,16 @@ test("searches, plays, likes and adds a song to a playlist", async () => {
   await app.waitFor("id:share-create");
 });
 
+test("clearing search returns to the empty prompt", async () => {
+  const app = await connect("windows");
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.clear("id:search-input");
+  await app.waitFor("text:Type something to search");
+  expect(app.requests().filter(({ url }) => url.includes("/rest/search3")).length).toBe(1);
+});
+
 test("All search results use two columns only when there is enough room", async () => {
   const app = await connect("windows", { width: 1280, height: 800 });
   await app.press("id:side-search");
