@@ -457,6 +457,7 @@ test("switches player bar between docked and floating layout", async () => {
   expect(compactBar.y + compactBar.height).toBeLessThan(tab.y);
 
   await app.press("id:tab-library");
+  await app.scroll("id:library-settings", compactBar.height);
   await app.press("id:library-settings");
   await app.waitFor("id:settings-section-appearance");
   await app.press("id:settings-section-appearance");

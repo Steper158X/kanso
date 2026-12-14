@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-nsh-core = "0.8.1"
+nsh-core = "0.9.0"
 keyring-core = "1.1"
 log = "0.4"
 serde_json = "1"
@@ -35,7 +35,7 @@ apple-native-keyring-store = { version = "1.0", features = ["keychain", "protect
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0"
-nsh-platform-android = "0.8.1"
+nsh-platform-android = "0.9.0"
 ndk-context = "0.1"
 
 # Media controls on Android (`src/media/android.rs`): the session's Java side,

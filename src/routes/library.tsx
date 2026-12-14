@@ -22,8 +22,8 @@ export function LibraryPage() {
   return (
     <Scroll
       class={`flex-1 ${pageBgClass()}`}
-      contentClass="p-3"
-      contentInset={floatingScrollInset()}
+      contentClass="px-3 pt-3"
+      contentStyle={{ paddingBottom: 12 + floatingScrollInset().bottom }}
       scrollbarInset={floatingScrollInset()}
     >
       <Each of={LINKS}>
