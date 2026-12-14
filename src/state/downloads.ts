@@ -101,6 +101,7 @@ export function createDownloads(deps: DownloadsDeps = {}) {
   const jobs = signal<Record<string, DownloadJob>>({});
   /** Covers saved beside downloaded songs, by `downloadKey(serverId, coverArt)`: their paths. */
   const covers = signal<Record<string, string>>({});
+  const pendingCovers = new Set<string>();
   const transfers = new Map<string, { controller: AbortController; publishing: boolean }>();
   let active = 0;
   let finishedBatch = 0;
@@ -120,9 +121,10 @@ export function createDownloads(deps: DownloadsDeps = {}) {
     const client = servers.client();
     if (!coverArt || !client || servers.activeId() !== serverId) return;
     const key = downloadKey(serverId, coverArt);
-    if (covers()[key]) return;
+    if (covers()[key] || pendingCovers.has(key)) return;
     const dir = `${folder()}/${safe(serverId)}/covers`;
     const path = `${dir}/${safe(coverArt)}.img`;
+    pendingCovers.add(key);
     try {
       const response = await http(client.coverUrl(coverArt, SAVED_COVER_SIZE));
       if (!response.ok) return;
@@ -134,6 +136,17 @@ export function createDownloads(deps: DownloadsDeps = {}) {
       await saveCovers();
     } catch {
       // The song plays without it; the cover comes from the server when online.
+    } finally {
+      pendingCovers.delete(key);
+    }
+  }
+
+  async function removeFile(path: string): Promise<boolean> {
+    try {
+      await fs.unlink(path);
+      return true;
+    } catch (error) {
+      return (error as { code?: string })?.code === "ENOENT";
     }
   }
 
@@ -144,12 +157,14 @@ export function createDownloads(deps: DownloadsDeps = {}) {
         .filter((entry) => entry.song.coverArt)
         .map((entry) => downloadKey(entry.serverId, entry.song.coverArt!)),
     );
-    const unused = Object.entries(covers()).filter(([key]) => !used.has(key));
-    if (!unused.length) return;
-    for (const [, path] of unused) await fs.unlink(path).catch(() => {});
+    const removed: string[] = [];
+    for (const [key, path] of Object.entries(covers())) {
+      if (!used.has(key) && await removeFile(path)) removed.push(key);
+    }
+    if (!removed.length) return;
     covers.update((all) => {
       const next = { ...all };
-      for (const [key] of unused) delete next[key];
+      for (const key of removed) delete next[key];
       return next;
     });
     await saveCovers();
@@ -176,16 +191,19 @@ export function createDownloads(deps: DownloadsDeps = {}) {
   function download(songs: Song[]) {
     const serverId = servers.activeId();
     if (!folder() || !serverId) return;
+    const additions: Record<string, DownloadJob> = {};
     let added = 0;
     for (const song of songs) {
       const key = downloadKey(serverId, song.id);
-      const current = jobs()[key];
+      const current = additions[key] ?? jobs()[key];
       if (entries()[key] || (current && current.state !== "error")) continue;
-      setJob(key, { key, serverId, song, state: "queued" });
+      additions[key] = { key, serverId, song, state: "queued" };
       added += 1;
     }
-    if (added) toast(t("download.started", { count: added }), undefined, "success");
-    else if (songs.length) toast(t("download.alreadyDownloaded"));
+    if (added) {
+      jobs.update((all) => ({ ...all, ...additions }));
+      toast(t("download.started", { count: added }), undefined, "success");
+    } else if (songs.length) toast(t("download.alreadyDownloaded"));
     pump();
   }
 
@@ -301,20 +319,22 @@ export function createDownloads(deps: DownloadsDeps = {}) {
   async function remove(songs: Pick<Song, "id">[], serverId = servers.activeId()) {
     if (!serverId) return;
     const doomed = songs.map((song) => entries()[downloadKey(serverId, song.id)]).filter(Boolean);
-    let failed = false;
+    const removed: DownloadEntry[] = [];
     for (const entry of doomed) {
-      await fs.unlink(entry.path).catch((error: { code?: string }) => {
-        if (error?.code !== "ENOENT") failed = true;
-      });
+      if (await removeFile(entry.path)) removed.push(entry);
     }
-    entries.update((all) => {
-      const next = { ...all };
-      for (const entry of doomed) delete next[entry.key];
-      return next;
-    });
-    await save();
-    await pruneCovers();
-    if (failed) toast(t("download.deleteFailed"), undefined, "error");
+    if (removed.length) {
+      entries.update((all) => {
+        const next = { ...all };
+        for (const entry of removed) {
+          if (next[entry.key] === entry) delete next[entry.key];
+        }
+        return next;
+      });
+      await save();
+      await pruneCovers();
+    }
+    if (removed.length < doomed.length) toast(t("download.deleteFailed"), undefined, "error");
   }
 
   /** The player's source for a downloaded song: a `file:` URL, or `null`. */

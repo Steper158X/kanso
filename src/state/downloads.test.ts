@@ -15,6 +15,7 @@ async function setup(failing = new Set<string>(), transfer?: typeof fetch) {
   await servers.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: false });
   const files = new Map<string, Uint8Array>();
   const temporary = new Set<string>();
+  const locked = new Set<string>();
   const requested: string[] = [];
   const downloads = createDownloads({
     servers,
@@ -22,7 +23,10 @@ async function setup(failing = new Set<string>(), transfer?: typeof fetch) {
     fs: {
       mkdir: async () => undefined,
       writeFile: async (path, data) => void files.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
-      unlink: async (path) => void files.delete(path),
+      unlink: async (path) => {
+        if (locked.has(path)) throw { code: "EACCES" };
+        if (!files.delete(path)) throw { code: "ENOENT" };
+      },
     },
     openWriter: async (folder, server, filename) => {
       const path = `${folder}/${server}/${filename}`;
@@ -54,7 +58,7 @@ async function setup(failing = new Set<string>(), transfer?: typeof fetch) {
     }) as typeof fetch,
   });
   await downloads.init();
-  return { servers, downloads, files, temporary, requested };
+  return { servers, downloads, files, temporary, requested, locked };
 }
 
 const settle = async () => {
@@ -83,6 +87,48 @@ test("downloads the original files and plays them from disk", async () => {
   await downloads.remove([song("a")]);
   expect(files.size).toBe(1);
   expect(downloads.localPathFor(serverId, "a")).toBeNull();
+});
+
+test("a batch skips repeated songs and songs already in progress or on disk", async () => {
+  const { downloads, requested } = await setup();
+  downloads.download([song("a"), song("a"), song("b")]);
+  downloads.download([song("b"), song("c")]);
+  await settle();
+  downloads.download([song("a"), song("c")]);
+  await settle();
+  expect(requested.map((url) => new URL(url).searchParams.get("id"))).toEqual(["a", "b", "c"]);
+});
+
+test("removal keeps locked songs and their covers but forgets missing files", async () => {
+  const { downloads, files, locked, servers } = await setup();
+  const songs = [{ ...song("a"), coverArt: "al1" }, song("b"), song("c")];
+  downloads.download(songs);
+  await settle();
+  const root = `C:/data/downloads/${servers.activeId()}`;
+  locked.add(`${root}/a.flac`);
+  files.delete(`${root}/b.flac`);
+  await downloads.remove(songs);
+  expect(downloads.status(song("a"))?.state).toBe("done");
+  expect(downloads.status(song("b"))).toBeNull();
+  expect(downloads.status(song("c"))).toBeNull();
+  expect(files.has(`${root}/covers/al1.img`)).toBe(true);
+  locked.clear();
+  await downloads.remove([song("a")]);
+  expect(files.size).toBe(0);
+});
+
+test("a locked cover remains indexed until the next successful cleanup", async () => {
+  const { downloads, files, locked, servers } = await setup();
+  const path = `C:/data/downloads/${servers.activeId()}/covers/al1.img`;
+  downloads.download([{ ...song("a"), coverArt: "al1" }, song("b")]);
+  await settle();
+  locked.add(path);
+  await downloads.remove([song("a")]);
+  expect(downloads.localCoverFor("al1")).toBe(fileUrl(path));
+  locked.clear();
+  await downloads.remove([song("b")]);
+  expect(downloads.localCoverFor("al1")).toBeNull();
+  expect(files.size).toBe(0);
 });
 
 test("a failed download can be retried, a queued one cancelled", async () => {
@@ -174,6 +220,31 @@ test("file URLs", () => {
   expect(fileUrl("/home/me/a b.mp3")).toBe("file:///home/me/a%20b.mp3");
   const bs = String.fromCharCode(92);
   expect(fileUrl(["C:", "Users", "me", "a.mp3"].join(bs))).toBe("file:///C:/Users/me/a.mp3");
+});
+
+test("concurrent songs share a pending cover and a later song can retry a failed cover", async () => {
+  let requests = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const { downloads } = await setup(undefined, (async (input) => {
+    if (String(input).includes("/rest/getCoverArt")) {
+      requests++;
+      await pending;
+      if (requests === 1) return new Response(null, { status: 500 });
+    }
+    return new Response(new Uint8Array([1]));
+  }) as typeof fetch);
+  const track = (id: string) => ({ ...song(id), coverArt: "shared" });
+  downloads.download([track("a"), track("b")]);
+  await settle();
+  release();
+  await settle();
+  expect(requests).toBe(1);
+  expect(downloads.localCoverFor("shared")).toBeNull();
+  downloads.download([track("c")]);
+  await settle();
+  expect(requests).toBe(2);
+  expect(downloads.localCoverFor("shared")).not.toBeNull();
 });
 
 test("saves each cover once beside its songs and drops it with the last one", async () => {

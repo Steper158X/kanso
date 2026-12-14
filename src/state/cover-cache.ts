@@ -211,8 +211,10 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
   /** Removes the least recently used copies until the cache fits `coverCacheMaxMb`. */
   async function trim() {
     const limit = coverCacheMaxMb() * MB;
-    const entries = Object.entries(index()).sort(([ka, a], [kb, b]) => lastUsed(ka, a) - lastUsed(kb, b));
+    const entries = Object.entries(index());
     let total = entries.reduce((sum, [, entry]) => sum + entry.bytes, 0);
+    if (total <= limit) return;
+    entries.sort(([ka, a], [kb, b]) => lastUsed(ka, a) - lastUsed(kb, b));
     const doomed: string[] = [];
     for (const [key, entry] of entries) {
       if (total <= limit) break;
@@ -220,7 +222,6 @@ export function createCoverCache(deps: CoverCacheDeps = {}) {
       doomed.push(key);
       await fs.unlink(entry.path).catch(() => {});
     }
-    if (!doomed.length) return;
     index.update((all) => {
       const next = { ...all };
       for (const key of doomed) {
