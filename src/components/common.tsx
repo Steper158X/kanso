@@ -1,6 +1,6 @@
 import { platform, Scroll, signal, Text, View, type JSX, type ScrollRef } from "nsh";
 import { wideLayout } from "../lib/layout";
-import { Tab, Tabs } from "nsh/base";
+import { Radio } from "nsh/base";
 import { Button } from "./button";
 import { t, type MessageKey } from "../i18n";
 import { subsonicErrorKey } from "../lib/subsonic";
@@ -354,31 +354,29 @@ export function Segmented<T extends string>(props: {
   onChange: (value: T) => void;
   testID?: string;
 }) {
+  // Radios in a view with the radio group role: nsh 0.10's `Tabs`, `RadioGroup` and `ToggleGroup`
+  // each write signals while they mount, which debug builds warn of on every screen showing one.
+  // Without the group the arrow keys do not move between the options; Tab and presses still do.
   return (
     <Scroll horizontal scrollbar={false} contentClass={pageInsetClass()}>
-      <Tabs
-        testID={props.testID}
-        orientation="horizontal"
-        class="flex-row gap-1 rounded-full bg-muted p-1"
-        indicatorClass="inset-y-1 rounded-full bg-background shadow-sm"
-      >
+      <View testID={props.testID} role="radiogroup" class="flex-row gap-1 rounded-full bg-muted p-1">
         <Each of={props.options}>
           {(option) => (
-            <Tab
+            <Radio
               testID={`${props.testID ?? "tab"}-${option().value}`}
-              selected={props.value === option().value}
-              class="cursor-pointer rounded-full px-3 py-1"
-              onPress={() => props.onChange(option().value)}
+              checked={props.value === option().value}
+              class="cursor-pointer rounded-full px-3 py-1 transition-colors checked:bg-background checked:shadow-sm"
+              onChange={() => props.onChange(option().value)}
             >
               <Text
                 class={`text-sm ${props.value === option().value ? "font-medium text-foreground" : "text-muted-foreground"}`}
               >
                 {option().label}
               </Text>
-            </Tab>
+            </Radio>
           )}
         </Each>
-      </Tabs>
+      </View>
     </Scroll>
   );
 }

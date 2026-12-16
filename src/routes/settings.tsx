@@ -1,7 +1,7 @@
 import { DiscordPresence, Folders, type DriveSpace } from "kanso-native";
 import { formatBytes } from "../lib/format";
 import { appVersion, checkForUpdates, checkForUpdatesQuietly } from "../lib/updates";
-import { effect, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
+import { computed, effect, Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
@@ -1040,7 +1040,9 @@ const SECTIONS = [
 export function SettingsDialog(props: { titleBarHeight?: number }) {
   const twoPane = () => windowSize().width >= 760;
   const fullScreen = () => windowSize().width < 900 || windowSize().height < 720;
-  const active = () => (settingsOpen() ? settingsSection() ?? (twoPane() ? "appearance" : undefined) : undefined);
+  // A computed, not a plain function: the menu's items read it in their bindings, and
+  // reading `settingsSection` there directly makes nsh report a write in an effect on open.
+  const active = computed(() => (settingsOpen() ? settingsSection() ?? (twoPane() ? "appearance" : undefined) : undefined));
   const sections = () =>
     SECTIONS.filter(({ id }) => (id !== "downloads" || useDownloads().available()) && (id !== "cache" || useCoverCache().available()));
   const selectedSection = () => sections().filter(({ id }) => id === active());
