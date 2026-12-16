@@ -658,9 +658,12 @@ test("the profile ranks what was played most", async () => {
     { id: "al1", name: "Blue Album", artist: "Kanso Band", artistId: "ar1", playCount: 12 },
     { id: "al2", name: "Red Album", artist: "Other", artistId: "ar2", playCount: 3 },
   ];
-  const app = await connect(undefined, {}, {
+  // Use the compact Windows layout so the back button is rendered by the app, not a native header.
+  const app = await connect("windows", {}, {
     "GET https://music.test/rest/getAlbumList2*": ok({ albumList2: { album: albums } }),
     "GET https://music.test/rest/getAlbum?*": ok({ album: { ...albums[0], song: [{ ...song, playCount: 9 }, { ...song2, playCount: 0 }] } }),
+    "GET https://music.test/rest/getArtist?*": ok({ artist: { id: "ar1", name: "Kanso Band", album: [albums[0]] } }),
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
     "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
   });
   await app.press("id:tab-library");
@@ -671,7 +674,10 @@ test("the profile ranks what was played most", async () => {
   await app.waitFor("id:song-s1");
   expect(app.shows("id:song-s2")).toBe(false);
   await app.press("id:top-artist-0");
-  await app.waitFor("id:nav-back");
+  await app.waitFor("text:Top songs");
+  expect(app.requests().some(({ url }) => url.includes("/rest/getArtist?") && url.includes("id=ar1"))).toBe(true);
+  await app.press("id:nav-back");
+  await app.waitFor("id:top-album-al1");
 });
 
 test("reorders a playlist by dragging and with the buttons", async () => {
