@@ -466,6 +466,9 @@ export const zh: PartialMessages = {
   "settings.discordPresence": "Discord 动态状态",
   "settings.discordPresenceHint":
     "在你的 Discord 个人资料上显示正在收听的歌曲。需要 Discord 桌面版。",
+  "settings.discordCover": "专辑封面",
+  "settings.discordCoverHint":
+    "在 Discord 上显示专辑封面。会先在 Cover Art Archive（coverartarchive.org）查找，找不到再到 iTunes（itunes.apple.com）查找，因此会把艺人和专辑名发送到这些网站。不会发送你服务器上的封面。",
   "settings.bitrate": "最大比特率",
   "settings.bitrateOriginal": "原始音质",
   "settings.bitrateHint": "超过此限制时由服务器转码。",

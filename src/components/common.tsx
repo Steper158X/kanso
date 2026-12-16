@@ -140,11 +140,9 @@ export function AlbumTile(props: {
           {isGlass() ? (
             /* Liquid Glass: the glass rim brightens and a soft glow rises from the top edge while hovered. */
             <View
-              class="absolute inset-0 rounded-(--radius)"
+              class="absolute inset-0 overflow-hidden rounded-(--radius)"
               style={{
                 pointerEvents: "none",
-                backgroundImage:
-                  "radial-gradient(ellipse 90% 55% at 50% 0%, oklch(1 0 0 / 16%) 0%, oklch(1 0 0 / 5%) 50%, transparent 80%)",
                 boxShadow: [
                   { x: 0, y: 0, blur: 0, spread: 1, color: "oklch(1 0 0 / 30%)", inset: true },
                   { x: 0, y: 0, blur: 12, color: "oklch(1 0 0 / 14%)", inset: true },
@@ -154,7 +152,20 @@ export function AlbumTile(props: {
                 transitionDuration: 400,
                 transitionTimingFunction: ease,
               }}
-            />
+            >
+              {/* nsh takes only keyword sizes for radial gradients, so this box is the ellipse (90% × 55% from the top centre). */}
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: "-40%",
+                  width: "180%",
+                  height: "55%",
+                  backgroundImage:
+                    "radial-gradient(ellipse farthest-side at 50% 0%, oklch(1 0 0 / 16%) 0%, oklch(1 0 0 / 5%) 50%, transparent 80%)",
+                }}
+              />
+            </View>
           ) : (
             /* A light sweep across the artwork: slides in from the top left while hovered. */
             <View

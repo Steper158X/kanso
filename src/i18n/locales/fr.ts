@@ -471,6 +471,9 @@ export const fr: PartialMessages = {
   "settings.discordPresence": "Discord Rich Presence",
   "settings.discordPresenceHint":
     "Affiche le titre que vous écoutez sur votre profil Discord. Nécessite l’application Discord pour ordinateur.",
+  "settings.discordCover": "Pochette d'album",
+  "settings.discordCoverHint":
+    "Affiche la pochette de l'album sur Discord. Elle est cherchée sur Cover Art Archive (coverartarchive.org), sinon sur iTunes (itunes.apple.com) : l'artiste et l'album y sont envoyés. La pochette de votre serveur n'est jamais envoyée.",
   "settings.bitrate": "Débit maximal",
   "settings.bitrateOriginal": "Qualité d’origine",
   "settings.bitrateHint": "Demande au serveur de transcoder au-delà de cette limite.",

@@ -4,8 +4,9 @@
 //! when Discord is not running, `update` resolves `false` and the app goes
 //! on. Ported from StepUnder's `src-tauri/src/discord.rs`.
 //!
-//! No cover is sent: a Subsonic cover URL carries the user's login token,
-//! and Discord would show it to everyone who looks at the profile.
+//! The cover is never the server's own: a Subsonic cover URL carries the
+//! user's login token, and Discord would show it to everyone who looks at the
+//! profile. The app may send a public one instead (`image`), found by album.
 //!
 //! Only on the desktops (Windows, Linux, macOS); elsewhere it does nothing.
 //! Headless runs get a fake (`kanso-native/discord`): a test reads what the
@@ -29,6 +30,10 @@ pub struct Presence {
     /// When it ends, in Unix milliseconds.
     pub end: Option<f64>,
     pub paused: bool,
+    /// A public `https` URL of the album's cover, shown as the large image.
+    pub image: Option<String>,
+    /// The album's name, shown when hovering over the image.
+    pub album: Option<String>,
 }
 
 // ------------------------------------------------------------------ fake
@@ -62,6 +67,8 @@ impl Fake for FakeDiscord {
                     "start": p.start,
                     "end": p.end,
                     "paused": p.paused,
+                    "image": p.image,
+                    "album": p.album,
                 }),
             }),
             _ => Err(format!("no method {method}")),
@@ -76,19 +83,23 @@ mod ipc {
     use std::sync::{Mutex, MutexGuard, OnceLock};
     use std::time::{Duration, Instant};
 
-    use discord_rich_presence::activity::{Activity, ActivityType, StatusDisplayType, Timestamps};
+    use discord_rich_presence::activity::{Activity, ActivityType, Assets, StatusDisplayType, Timestamps};
     use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 
     use super::Presence;
 
     /// The Discord application (Developer Portal → Application ID); its name
     /// is what the profile says the user listens to. A public value.
-    const CLIENT_ID: &str = "1562865206067994694";
+    const CLIENT_ID: &str = "1582820501636644905";
 
     /// Give Discord time to start before trying its socket again.
     const CONNECT_RETRY: Duration = Duration::from_secs(15);
     /// A live socket can still drop (Discord restarting): retry sooner then.
     const SEND_RETRY: Duration = Duration::from_secs(3);
+    /// The pause icon in the cover's corner while paused: the repository's
+    /// `assets/discord/paused.png`, by URL, so the Discord application needs
+    /// no Art Asset uploaded.
+    const PAUSED_ICON: &str = "https://raw.githubusercontent.com/Steper158X/kanso/main/assets/discord/paused.png";
     /// Discord cuts these fields at 128 characters.
     const MAX_TEXT: usize = 128;
 
@@ -139,6 +150,20 @@ mod ipc {
             // The member list shows the song's title rather than the app's
             // name, unless "Paused" took the first line.
             .status_display_type(if p.paused { StatusDisplayType::Name } else { StatusDisplayType::Details });
+        if let Some(image) = p.image.as_deref().filter(|url| url.starts_with("https://")) {
+            let mut assets = Assets::new().large_image(image);
+            if let Some(album) = p.album.as_deref().filter(|a| a.chars().count() >= 2) {
+                assets = assets.large_text(clip(album));
+            }
+            // Only on a cover: without one Discord would show the icon alone.
+            if p.paused {
+                assets = assets.small_image(PAUSED_ICON);
+                if p.details.chars().count() >= 2 {
+                    assets = assets.small_text(clip(&p.details));
+                }
+            }
+            activity = activity.assets(assets);
+        }
         // A paused song has no progress to show.
         if !p.paused {
             if let (Some(start), Some(end)) = (p.start, p.end) {

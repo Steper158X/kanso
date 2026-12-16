@@ -45,6 +45,7 @@ import {
   lyricsBlurSmooth,
   sideLyrics,
   scrobble,
+  discordCover,
   discordPresence,
   autoUpdate,
   updateChannel,
@@ -609,6 +610,16 @@ function PlaybackGroup() {
             onChange={(checked) => discordPresence.set(checked)}
           />
         </Row>
+        <If when={discordPresence()}>
+          <Row label={t("settings.discordCover")} hint={t("settings.discordCoverHint")}>
+            <Toggle
+              testID="settings-discord-cover"
+              checked={discordCover()}
+              accessibilityLabel={t("settings.discordCover")}
+              onChange={(checked) => discordCover.set(checked)}
+            />
+          </Row>
+        </If>
       </If>
       <Row label={t("settings.bitrate")} hint={t("settings.bitrateHint")}>
         <Choice

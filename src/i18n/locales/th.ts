@@ -477,6 +477,9 @@ export const th: Record<MessageKey, string> = {
   "settings.discordPresence": "สถานะ Discord (Rich Presence)",
   "settings.discordPresenceHint":
     "แสดงเพลงที่กำลังฟังอยู่บนโปรไฟล์ Discord ต้องเปิดแอป Discord บนเครื่องไว้",
+  "settings.discordCover": "ปกอัลบั้ม",
+  "settings.discordCoverHint":
+    "แสดงปกอัลบั้มบน Discord โดยค้นหาจาก Cover Art Archive (coverartarchive.org) ถ้าไม่เจอจะค้นจาก iTunes (itunes.apple.com) จึงต้องส่งชื่อศิลปินและอัลบั้มไปที่นั่น ปกจากเซิร์ฟเวอร์ของคุณจะไม่ถูกส่งออกไป",
   "settings.bitrate": "บิตเรตสูงสุด",
   "settings.bitrateOriginal": "คุณภาพต้นฉบับ",
   "settings.bitrateHint": "ขอให้เซิร์ฟเวอร์แปลงคุณภาพหากเกินค่านี้",

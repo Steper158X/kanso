@@ -140,6 +140,8 @@ export const theme = setting<Theme>("theme", "dark", oneOf(["dark", "light", "sy
 export const scrobble = setting("scrobble", true, optOut);
 /** Show the song playing on the user's Discord profile (desktop only). */
 export const discordPresence = setting("discordPresence", false, optIn);
+/** Look up a public album cover for Discord. Sends the artist and album out, so opt-in. */
+export const discordCover = setting("discordCover", false, optIn);
 export const maxBitRate = setting("maxBitRate", 0, number);
 export const streamFormat = setting<StreamFormat>("streamFormat", "raw", oneOf(["raw", "mp3", "aac", "opus", "flac"] as const));
 let fontSans: string | null = null;
