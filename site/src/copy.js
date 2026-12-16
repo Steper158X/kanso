@@ -1,7 +1,7 @@
 export const copy = {
   en: {
     title: 'Kanso — Your music. Your server.',
-    description: 'A lightweight, private music player for Navidrome and Subsonic. Available for Windows, Linux and Android.',
+    description: 'A lightweight Rust music player for Navidrome and Subsonic. Music plays directly on your device, not in a browser.',
     skip: 'Skip to content',
     navigation: 'Main navigation',
     controls: 'Site preferences',
@@ -13,7 +13,7 @@ export const copy = {
     eyebrow: 'Open-source music player',
     heroFirst: 'Your music.',
     heroSecond: 'Your server.',
-    heroBody: 'Kanso is a lightweight, private music player for Navidrome and Subsonic-compatible servers.',
+    heroBody: 'A lightweight music player built in Rust with a native shell. Audio plays directly on your device, not in a browser. Connect your Navidrome or Subsonic-compatible server and press play.',
     getKanso: 'Download Kanso',
     seeKanso: 'View screenshots',
     platforms: 'Available on',
@@ -66,7 +66,7 @@ export const copy = {
   },
   th: {
     title: 'Kanso — เพลงของคุณ บนเซิร์ฟเวอร์ของคุณ',
-    description: 'แอปฟังเพลงส่วนตัวที่เบาเครื่อง สำหรับ Navidrome และ Subsonic ใช้ได้บน Windows, Linux และ Android',
+    description: 'แอปฟังเพลงที่เบาเครื่อง พัฒนาด้วย Rust สำหรับ Navidrome และ Subsonic เล่นเพลงบนอุปกรณ์ของคุณโดยตรง ไม่ผ่านเบราว์เซอร์',
     skip: 'ข้ามไปที่เนื้อหา',
     navigation: 'เมนูหลัก',
     controls: 'การตั้งค่าเว็บไซต์',
@@ -78,7 +78,7 @@ export const copy = {
     eyebrow: 'แอปฟังเพลงโอเพนซอร์ส',
     heroFirst: 'เพลงของคุณ',
     heroSecond: 'เซิร์ฟเวอร์ของคุณ',
-    heroBody: 'Kanso แอปฟังเพลงส่วนตัวที่เบาเครื่อง เชื่อมต่อกับ Navidrome และเซิร์ฟเวอร์ที่รองรับ Subsonic',
+    heroBody: 'แอปฟังเพลงที่เบาเครื่อง พัฒนาด้วย Rust พร้อมหน้าตาแบบเนทีฟ เล่นเพลงบนอุปกรณ์ของคุณโดยตรง ไม่ผ่านเบราว์เซอร์ แค่เชื่อมต่อกับ Navidrome หรือเซิร์ฟเวอร์ที่รองรับ Subsonic แล้วกดเล่นได้เลย',
     getKanso: 'ดาวน์โหลด Kanso',
     seeKanso: 'ดูหน้าตาแอป',
     platforms: 'รองรับ',

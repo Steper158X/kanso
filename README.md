@@ -12,8 +12,8 @@
 
 <p align="center">
   <strong>Your music, your server.</strong><br />
-  A lightweight, private player for Navidrome and Subsonic-compatible servers,
-  on Windows, Linux and Android.
+  A lightweight music player built in Rust with a native shell. Audio plays directly on your device, not in a browser.<br />
+  Listen to your Navidrome or Subsonic-compatible library on Windows, Linux and Android.
 </p>
 
 <p align="center">
