@@ -1,4 +1,4 @@
-import { effect, Image, keymap, lifecycle, network, platform, signal, Text, View, type ViewRef, type JSX } from "nsh";
+import { computed, effect, Image, keymap, lifecycle, network, platform, signal, Text, untracked, View, type ViewRef, type JSX } from "nsh";
 import { wideLayout } from "./lib/layout";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
@@ -468,10 +468,10 @@ function QueuePanel() {
   const queueWanted = () => player.queueOpen();
   const open = () => (queueWanted() || lyricsWanted()) && !player.nowPlayingOpen();
   // While it slides out, keep showing what it showed rather than going blank.
-  const kept = signal({ queue: queueWanted(), lyrics: lyricsWanted() });
-  effect(() => {
-    if (open()) kept.set({ queue: queueWanted(), lyrics: lyricsWanted() });
-  });
+  type Kept = { queue: boolean; lyrics: boolean };
+  const kept = computed((previous: Kept | undefined): Kept =>
+    open() || !previous ? { queue: queueWanted(), lyrics: lyricsWanted() } : previous,
+  );
   const showLyrics = () => kept().lyrics;
   const showQueue = () => kept().queue;
   // Slides in from the right edge: the column grows while its content glides in with it.
@@ -543,7 +543,8 @@ function WideLibrary() {
   };
   function reportGlowCover(route: Route, coverArt: string | undefined) {
     // A hidden page can still finish loading; only the active one lights the shell.
-    if (route === activeRoute()) glow.set({ route, coverArt });
+    // The route read stays tracked: a page's effect reports again when it becomes the active one.
+    if (route === activeRoute()) untracked(() => glow.set({ route, coverArt }));
   }
   return (
     <View class="relative flex-1 overflow-hidden">
@@ -571,13 +572,16 @@ export function App() {
   effect(() => {
     const id = servers.activeId();
     if (!booted()) return;
-    player.syncServer();
-    // Another server's pages would show ids it does not have.
-    if (lastServer && id && lastServer !== id) nav.setRoutes([{ name: "home" }]);
+    // Untracked: these change the player and the routes, and the effect follows only the server.
+    untracked(() => {
+      player.syncServer();
+      // Another server's pages would show ids it does not have.
+      if (lastServer && id && lastServer !== id) nav.setRoutes([{ name: "home" }]);
+    });
     lastServer = id;
   });
   effect(() => {
-    if (lifecycle() === "active") player.reconcileSleepTimer();
+    if (lifecycle() === "active") untracked(() => player.reconcileSleepTimer());
   });
   effect(() => {
     if (network().kind !== "none") servers.reconnect();

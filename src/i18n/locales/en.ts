@@ -481,7 +481,7 @@ export const en = {
     "Show the song you are listening to on your Discord profile. Requires the Discord desktop app.",
   "settings.discordCover": "Album cover",
   "settings.discordCoverHint":
-    "Show the album's cover on Discord. It is looked up on the Cover Art Archive (coverartarchive.org) and, failing that, on iTunes (itunes.apple.com), so the artist and album are sent there. Your server's own cover is never sent.",
+    "Show the album cover on Discord, found on Cover Art Archive.",
   "settings.bitrate": "Maximum bitrate",
   "settings.bitrateOriginal": "Original quality",
   "settings.bitrateHint": "Ask the server to transcode above this limit.",

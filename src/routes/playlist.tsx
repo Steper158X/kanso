@@ -1,4 +1,4 @@
-import { effect, List, resource, signal, Text, View, type JSX } from "nsh";
+import { List, resource, signal, Text, View, type JSX } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Button } from "../components/button";
 import { EmptyState, ErrorState, Loading } from "../components/common";
@@ -10,6 +10,7 @@ import { ReorderList } from "../components/reorder-list";
 import { artistLine, TrackRow } from "../components/track-row";
 import { t, type MessageKey } from "../i18n";
 import { isGlass, pageBgClass } from "../lib/glass";
+import { keyed } from "../lib/keyed";
 import { subsonicErrorKey } from "../lib/subsonic";
 import type { Playlist, Song } from "../lib/types";
 import { usePlayer } from "../player/store";
@@ -178,8 +179,8 @@ export function PlaylistPage(props: { id: string; topBar?: JSX.Element; reportGl
     ({ client }) => client.getPlaylist(props.id),
   );
   // A local copy so removing feels instant; the server catches up.
-  const songs = signal<Song[]>([]);
-  effect(() => songs.set(data()?.songs ?? []));
+  // Each load of the playlist starts it again from the server's songs.
+  const songs = keyed(data, (loaded) => loaded?.songs ?? []);
   const playlist = () => data()?.playlist;
   const editable = () => playlists.canEdit(playlist());
   const total = () => songs().reduce((sum, song) => sum + (song.duration ?? 0), 0);

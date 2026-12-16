@@ -71,9 +71,9 @@ export function connectDiscordPresence(player: Player) {
     // A newer push (another song, a setting turned off) went out meanwhile.
     if (push !== pushes) return;
     void DiscordPresence.update({
-      // Paused: "Paused" on the first line, the song on the second.
-      details: playing ? song.title || app : t("player.paused"),
-      state: playing ? byline || app : [song.title, song.artist].filter(Boolean).join(" • ") || app,
+      // Paused or not, the same lines: a pause shows only as an icon on the cover.
+      details: song.title || app,
+      state: byline || app,
       start,
       end: start === undefined ? undefined : start + Math.round(duration * 1000),
       paused: !playing,

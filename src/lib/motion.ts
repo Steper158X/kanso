@@ -1,4 +1,4 @@
-import { effect, signal, type ViewStyle } from "nsh";
+import { batch, computed, effect, signal, type ViewStyle } from "nsh";
 
 /** The app's easing: fast out, gentle landing. */
 export const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)" as const;
@@ -11,23 +11,25 @@ export const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)" as const;
  * On open it mounts one frame at its closed state first, so the transition has a start.
  */
 export function presence(open: () => boolean, exitMs: number) {
-  const mounted = signal(open());
-  const shown = signal(open());
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let last = open();
+  // `entered` and `leaving` follow `open` late, written only from timers: so no effect writes
+  // a signal as it runs. `entered` turns on one frame after opening; `leaving` stays on until
+  // the closing transition has ended (closed before it ever showed, it goes at once).
+  const entered = signal(open());
+  const leaving = signal(open());
   effect(() => {
     const want = open();
-    if (want === last) return;
-    last = want;
-    if (timer) clearTimeout(timer);
-    if (want) {
-      mounted.set(true);
-      timer = setTimeout(() => shown.set(true), 16);
-    } else {
-      shown.set(false);
-      timer = setTimeout(() => mounted.set(false), exitMs + 50);
-    }
+    const frame = setTimeout(() => {
+      if (want) batch(() => (entered.set(true), leaving.set(true)));
+      else entered.set(false);
+    }, 16);
+    const exit = want ? undefined : setTimeout(() => leaving.set(false), exitMs + 50);
+    return () => {
+      clearTimeout(frame);
+      clearTimeout(exit);
+    };
   });
+  const mounted = computed(() => open() || leaving());
+  const shown = computed(() => open() && entered());
   return { mounted, shown };
 }
 

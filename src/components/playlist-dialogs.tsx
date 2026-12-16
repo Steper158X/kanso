@@ -1,9 +1,10 @@
-import { effect, Image, Picker, Scroll, signal, Text, View, type JSX } from "nsh";
+import { computed, Image, Picker, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "./button";
 import { Check } from "./controls";
 import { t } from "../i18n";
 import { glassPopoverStyle, isGlass } from "../lib/glass";
+import { keyed } from "../lib/keyed";
 import { usePlaylists, type CoverImage } from "../state/playlists";
 import { Cover } from "./cover";
 import { PopupDialog } from "./title-bar";
@@ -56,6 +57,12 @@ function Actions(props: { confirm: string; busy: boolean; destructive?: boolean;
   );
 }
 
+/** The dialog open now, or the last one while it closes: a new one each time a dialog opens. */
+function lastOpened<T>(current: () => T | undefined) {
+  let last: T | undefined;
+  return computed(() => (last = current() ?? last));
+}
+
 /** Create or edit a playlist. */
 function FormDialog() {
   const playlists = usePlaylists();
@@ -63,24 +70,17 @@ function FormDialog() {
     const dialog = playlists.dialog();
     return dialog.kind === "form" ? dialog : undefined;
   };
-  const name = signal("");
-  const comment = signal("");
-  const isPublic = signal(false);
+  // The fields start again from the playlist each time the dialog opens, and keep their values
+  // while it closes.
+  const opened = lastOpened(current);
+  const name = keyed(opened, (dialog) => dialog?.playlist?.name ?? "");
+  const comment = keyed(opened, (dialog) => dialog?.playlist?.comment ?? "");
+  const isPublic = keyed(opened, (dialog) => dialog?.playlist?.public ?? false);
   /** `undefined` keeps the cover, `null` removes the custom one. */
-  const image = signal<CoverImage | null | undefined>(undefined);
-  const preview = signal<string | null>(null);
+  const image = keyed<unknown, CoverImage | null | undefined>(opened, () => undefined);
+  const preview = keyed<unknown, string | null>(opened, () => null);
   const busy = signal(false);
-  const error = signal("");
-  effect(() => {
-    const dialog = current();
-    if (!dialog) return;
-    name.set(dialog.playlist?.name ?? "");
-    comment.set(dialog.playlist?.comment ?? "");
-    isPublic.set(dialog.playlist?.public ?? false);
-    image.set(undefined);
-    preview.set(null);
-    error.set("");
-  });
+  const error = keyed(opened, () => "");
 
   // StepUnder resized covers on a canvas (lib/image.ts); the system picker
   // scales them down natively here.
@@ -189,11 +189,9 @@ function AddToDialog() {
     const dialog = playlists.dialog();
     return dialog.kind === "add" ? dialog : undefined;
   };
-  const filter = signal("");
+  // Cleared each time the dialog opens; kept while it closes.
+  const filter = keyed(lastOpened(current), () => "");
   const busyId = signal("");
-  effect(() => {
-    if (current()) filter.set("");
-  });
   const shown = () => {
     const term = filter().trim().toLowerCase();
     return playlists.editable().filter((playlist) => !term || playlist.name.toLowerCase().includes(term));

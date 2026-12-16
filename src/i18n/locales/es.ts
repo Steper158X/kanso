@@ -473,7 +473,7 @@ export const es: PartialMessages = {
     "Muestra la canción que escuchas en tu perfil de Discord. Requiere la aplicación de escritorio de Discord.",
   "settings.discordCover": "Portada del álbum",
   "settings.discordCoverHint":
-    "Muestra la portada del álbum en Discord. Se busca en Cover Art Archive (coverartarchive.org) y, si no está, en iTunes (itunes.apple.com), así que el artista y el álbum se envían allí. La portada de tu servidor nunca se envía.",
+    "Muestra la portada del álbum en Discord, buscada en Cover Art Archive.",
   "settings.bitrate": "Tasa de bits máxima",
   "settings.bitrateOriginal": "Calidad original",
   "settings.bitrateHint": "Pide al servidor que transcodifique por encima de este límite.",

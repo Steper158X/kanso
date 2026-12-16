@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, List, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, effect, List, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "../components/button";
 import { AlbumRow, AlbumShelf, ArtistRow, EmptyState, ErrorState, Loading, pageInsetClass, rowInsetClass, Section, Segmented } from "../components/common";
@@ -43,7 +43,11 @@ export function SearchPage() {
     const term = query();
     return client && term ? { client, term } : undefined;
   });
-  effect(() => search.setScope(scope()));
+  effect(() => {
+    const next = scope();
+    // Untracked: starting a search writes its state.
+    untracked(() => search.setScope(next));
+  });
 
   const state = () => search.state();
   const pages = () => {

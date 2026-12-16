@@ -473,7 +473,7 @@ export const de: PartialMessages = {
     "Zeigt den gerade gehörten Song in deinem Discord-Profil. Erfordert die Discord-Desktop-App.",
   "settings.discordCover": "Albumcover",
   "settings.discordCoverHint":
-    "Zeigt das Albumcover auf Discord. Es wird im Cover Art Archive (coverartarchive.org) und sonst bei iTunes (itunes.apple.com) gesucht, dafür werden Interpret und Album dorthin gesendet. Das Cover deines Servers wird nie gesendet.",
+    "Zeigt das Albumcover auf Discord, gesucht im Cover Art Archive.",
   "settings.bitrate": "Maximale Bitrate",
   "settings.bitrateOriginal": "Originalqualität",
   "settings.bitrateHint": "Server transkodiert oberhalb dieses Limits.",

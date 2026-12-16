@@ -1,4 +1,4 @@
-import { effect, resource, Scroll, signal } from "nsh";
+import { effect, resource, Scroll, signal, untracked } from "nsh";
 import { AlbumShelf, EmptyState, ErrorState, Loading, Section } from "../components/common";
 import { floatingScrollInset } from "../components/player-bar";
 import { t, type MessageKey } from "../i18n";
@@ -40,9 +40,11 @@ export function HomePage() {
     () => servers.client(),
     (client) => Promise.all(SHELVES.map((shelf) => client.getAlbumList2(shelf.type, 20))),
   );
-  shelvesInView.set(shelves);
+  // In an effect, not the body: a component body writing a signal it did not make runs the graph again.
+  effect(() => untracked(() => shelvesInView.set(shelves)));
   effect(() => {
-    if (!shelves.loading()) quietRefresh.set(false);
+    // Untracked: the header's spinner stops with the load it started.
+    if (!shelves.loading()) untracked(() => quietRefresh.set(false));
   });
   const filled = () =>
     SHELVES.map((shelf, index) => ({ ...shelf, albums: shelves()?.[index] ?? [] })).filter((shelf) => shelf.albums.length);

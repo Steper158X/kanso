@@ -1,4 +1,4 @@
-import { createMotion, effect, View, type JSX, type MotionSpec, type StyleProp, type ViewStyle } from "nsh";
+import { createMotion, effect, untracked, View, type JSX, type MotionSpec, type StyleProp, type ViewStyle } from "nsh";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -49,7 +49,7 @@ export function Animate(props: {
       }
       if (key === last) return;
       last = key;
-      void motion.play(props.motion);
+      untracked(() => void motion.play(props.motion));
     });
   }
   return (

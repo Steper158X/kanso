@@ -21,7 +21,7 @@ pub(crate) const FAKE_NAME: &str = "kanso-native/discord";
 /// What Discord shows.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct Presence {
-    /// The first line: the song's title, or "Paused".
+    /// The first line: the song's title.
     pub details: String,
     /// The second line: artist and album.
     pub state: String,
@@ -99,6 +99,8 @@ mod ipc {
     /// The pause icon in the cover's corner while paused: the repository's
     /// `assets/discord/paused.png`, by URL, so the Discord application needs
     /// no Art Asset uploaded.
+    /// The large image when there is no cover: the repository's app icon.
+    const APP_ICON: &str = "https://raw.githubusercontent.com/Steper158X/kanso/main/assets/icon.png";
     const PAUSED_ICON: &str = "https://raw.githubusercontent.com/Steper158X/kanso/main/assets/discord/paused.png";
     /// Discord cuts these fields at 128 characters.
     const MAX_TEXT: usize = 128;
@@ -147,23 +149,19 @@ mod ipc {
             .details(clip(&p.details))
             .state(clip(&p.state))
             .activity_type(ActivityType::Listening)
-            // The member list shows the song's title rather than the app's
-            // name, unless "Paused" took the first line.
-            .status_display_type(if p.paused { StatusDisplayType::Name } else { StatusDisplayType::Details });
-        if let Some(image) = p.image.as_deref().filter(|url| url.starts_with("https://")) {
-            let mut assets = Assets::new().large_image(image);
-            if let Some(album) = p.album.as_deref().filter(|a| a.chars().count() >= 2) {
-                assets = assets.large_text(clip(album));
-            }
-            // Only on a cover: without one Discord would show the icon alone.
-            if p.paused {
-                assets = assets.small_image(PAUSED_ICON);
-                if p.details.chars().count() >= 2 {
-                    assets = assets.small_text(clip(&p.details));
-                }
-            }
-            activity = activity.assets(assets);
+            // The member list shows the song's title rather than the app's name.
+            .status_display_type(StatusDisplayType::Details);
+        // The album's cover, else the app's icon (the cover setting off, or
+        // none found), so there is always an image for the pause icon.
+        let cover = p.image.as_deref().filter(|url| url.starts_with("https://"));
+        let mut assets = Assets::new().large_image(cover.unwrap_or(APP_ICON));
+        if let Some(album) = p.album.as_deref().filter(|a| cover.is_some() && a.chars().count() >= 2) {
+            assets = assets.large_text(clip(album));
         }
+        if p.paused {
+            assets = assets.small_image(PAUSED_ICON);
+        }
+        activity = activity.assets(assets);
         // A paused song has no progress to show.
         if !p.paused {
             if let (Some(start), Some(end)) = (p.start, p.end) {

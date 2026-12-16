@@ -1,4 +1,4 @@
-import { batch, signal, type Accessor } from "nsh";
+import { batch, signal, untracked, type Accessor } from "nsh";
 import { deleteSecret, getSecret, saveSecret, secretAccount } from "../lib/secrets";
 import { readSetting, writeSetting } from "../lib/storage";
 import {
@@ -254,7 +254,8 @@ export function createServersStore(): ServersStore {
   function reconnect() {
     const id = activeId();
     if (id && passwords()[id] && !client() && !connectingId()) {
-      void connect(id).catch(() => undefined);
+      // Untracked: an effect may call this, and connecting writes signals as it starts.
+      untracked(() => void connect(id).catch(() => undefined));
     }
   }
 

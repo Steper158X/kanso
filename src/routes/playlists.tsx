@@ -1,4 +1,4 @@
-import { effect, List, signal, Text, View, type ViewStyle } from "nsh";
+import { effect, List, signal, Text, untracked, View, type ViewStyle } from "nsh";
 import { Button } from "../components/button";
 import { EmptyState, ErrorState, Loading, pageInsetClass, PageTitle, useGrid, type OwnTitle } from "../components/common";
 import { Cover } from "../components/cover";
@@ -96,7 +96,8 @@ export function PlaylistsPage(props: { ownTitle?: OwnTitle }) {
   const playlists = usePlaylists();
   const grid = useGrid(150, 20);
   effect(() => {
-    if (servers.client()) void playlists.reload();
+    // Untracked: reloading writes the list's state.
+    if (servers.client()) untracked(() => void playlists.reload());
   });
   const cells = (): Cell[] =>
     playlists.loading() && !playlists.playlists().length

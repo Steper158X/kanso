@@ -1,4 +1,4 @@
-import { computed, createMotion, effect, Image, List, platform, signal, Scroll, Text, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { computed, createMotion, effect, Image, List, platform, signal, Scroll, Text, untracked, View, windowSize, type ViewStyle, type JSX } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Dialog } from "nsh/base";
 import { Button } from "./button";
@@ -9,6 +9,8 @@ import { t } from "../i18n";
 import { useCoverColor } from "../lib/cover-color";
 import { glassPanelStyle, isGlass } from "../lib/glass";
 import { formatTime } from "../lib/format";
+import { keyed } from "../lib/keyed";
+import { presence } from "../lib/motion";
 import type { Lyrics } from "../lib/types";
 import { fetchLrclib } from "../lib/lrclib";
 import { fetchNetease } from "../lib/netease";
@@ -87,21 +89,29 @@ const WORD_LEAD = 0.05;
 export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   const player = usePlayer();
   const servers = useServers();
-  const lyrics = signal<Lyrics | null | undefined>(undefined);
-  const readings = signal<Lyrics | null>(null);
+  /** What the lyrics are looked up for: a new one for each song, server or provider change. */
+  const lookup = computed(() => ({
+    song: player.current(),
+    client: servers.client(),
+    lrclib: lrclibLyrics(),
+    netease: neteaseLyrics(),
+  }));
+  /** `undefined` while they load (back to it for each new lookup), `null` when there are none. */
+  const lyrics = keyed<unknown, Lyrics | null | undefined>(lookup, () => undefined);
+  const phonetics = keyed<unknown, Lyrics | null>(lyrics, () => null);
+  const readings = () => (phoneticLyrics() ? phonetics() : null);
 
   effect(() => {
-    const song = player.current();
-    const client = servers.client();
+    const key = lookup();
+    const { song, client } = key;
     const providers: LyricsProvider[] = [];
-    if (lrclibLyrics()) providers.push({ id: "lrclib", find: (song) => fetchLrclib(song) });
-    if (neteaseLyrics()) providers.push({ id: "netease", find: (song) => fetchNetease(song) });
-    lyrics.set(undefined);
+    if (key.lrclib) providers.push({ id: "lrclib", find: (song) => fetchLrclib(song) });
+    if (key.netease) providers.push({ id: "netease", find: (song) => fetchNetease(song) });
     if (!song || !client) return;
     let stale = false;
     void loadLyrics(client, song, providers).then(
-      (found) => { if (!stale) lyrics.set(found); },
-      () => { if (!stale) lyrics.set(null); },
+      (found) => { if (!stale) lyrics.set(found, key); },
+      () => { if (!stale) lyrics.set(null, key); },
     );
     return () => { stale = true; };
   });
@@ -109,14 +119,13 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   effect(() => {
     const found = lyrics();
     const enabled = phoneticLyrics();
-    readings.set(null);
     if (!found || !enabled) return;
     let stale = false;
     // Give plain lyrics a frame before loading or running the Japanese tokenizer.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         void withPhonetics(found).then(
-          (result) => { if (!stale) readings.set(result); },
+          (result) => { if (!stale) phonetics.set(result, found); },
           () => {},
         );
       });
@@ -137,15 +146,16 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
    * The playback position, advanced every frame while the sung line has word timings: the player
    * reports it about 4 times a second, too coarse to light words as they are sung.
    */
-  const clock = signal(0);
   const timedWords = computed(() => Boolean(lyrics()?.lines[active()]?.words));
+  /** The position advanced by frames since the player last reported `player.position()`. */
+  const framed = keyed<number, number | null>(() => player.position(), () => null);
+  const clock = () => (player.playing() && timedWords() ? (framed() ?? player.position()) : player.position());
   effect(() => {
     const position = player.position();
-    clock.set(position);
     if (!player.playing() || !timedWords()) return;
     const from = performance.now();
     let frame = requestAnimationFrame(function tick() {
-      clock.set(position + (performance.now() - from) / 1000);
+      framed.set(position + (performance.now() - from) / 1000, position);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
@@ -212,8 +222,10 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
 
   // Keep the sung line in the vertical middle of the lyrics.
   const viewport = signal(0);
-  /** Each line's top and height in the scrolled content. */
-  const lineFrames = signal<Record<number, { y: number; height: number }>>({});
+  /** Each line's top and height in the scrolled content, for the lyrics shown (none for new ones). */
+  const lineFrames = keyed<unknown, Record<number, { y: number; height: number }>>(lyrics, () => ({}));
+  /** The lyrics the gathered reports are for. */
+  let pendingFor: unknown;
   // Every line reports its layout at once when lyrics open; gather the reports
   // and apply them in one update instead of one copy and restyle per line.
   let pendingFrames: Record<number, { y: number; height: number }> | null = null;
@@ -222,27 +234,26 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
     if (known && known.y === y && known.height === height) return;
     if (!pendingFrames) {
       pendingFrames = { ...lineFrames() };
+      pendingFor = untracked(lyrics);
       void Promise.resolve().then(() => {
         const frames = pendingFrames;
         pendingFrames = null;
-        if (frames) lineFrames.set(frames);
+        if (frames) lineFrames.set(frames, pendingFor);
       });
     }
     pendingFrames[index] = { y, height };
   };
   /** Wheel scrolling by the user while the pointer is over the lyrics, in px; the next line resets it. */
-  const manual = signal(0);
+  const manual = keyed<unknown, number>(
+    // A new key each time the sung line changes, so coming back to a line starts it at 0 too.
+    computed(() => ({ line: active() })),
+    () => 0,
+  );
   /** Off until the first line is placed, so opening the lyrics does not slide in from the top. */
-  const animate = signal(false);
+  const animate = keyed<unknown, boolean>(lyrics, () => false);
   effect(() => {
     lyrics();
     pendingFrames = null;
-    lineFrames.set({});
-    animate.set(false);
-  });
-  effect(() => {
-    active();
-    manual.set(0);
   });
   /** The shift that puts a line's middle in the vertical middle of the lyrics. */
   const centerOf = (frame: { y: number; height: number }) => frame.y + frame.height / 2 - viewport() / 2;
@@ -268,7 +279,8 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   };
   effect(() => {
     if (animate() || !lineFrames()[Math.max(0, active())] || !viewport()) return;
-    setTimeout(() => animate.set(true), 50);
+    const shown = lyrics();
+    setTimeout(() => animate.set(true, shown), 50);
   });
 
   // Side padding of at least BLUR_ROOM: a blurred line reaches that far past its text, and the lyrics clip at their edges.
@@ -668,7 +680,8 @@ export function NowPlaying() {
     const open = player.nowPlayingOpen();
     const wantLyrics = player.lyricsOpen();
     if (open && (!wasOpen || (wantLyrics && !wasLyrics))) {
-      panel.set(wantLyrics ? "lyrics" : "cover");
+      // Untracked: the panel follows what was opened, and the user picks it after.
+      untracked(() => panel.set(wantLyrics ? "lyrics" : "cover"));
     }
     wasOpen = open;
     wasLyrics = wantLyrics;
@@ -896,9 +909,9 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
   effect(() => {
     const open = player.nowPlayingOpen();
     const lyrics = player.lyricsOpen();
-    if (!open) panel.set("cover");
-    else if (lyrics) panel.set("lyrics");
-    else if (panel() === "lyrics") panel.set("cover");
+    const next = !open ? "cover" : lyrics ? "lyrics" : panel() === "lyrics" ? "cover" : undefined;
+    // Untracked: the panel follows the player's open state, and the user picks it after.
+    if (next) untracked(() => panel.set(next));
   });
 
   const togglePanel = (next: Panel) => {
@@ -934,8 +947,7 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
   );
 
   // Slide up on open, down on close: stay mounted until the closing slide ends.
-  const mounted = signal(false);
-  const shown = signal(false);
+  const { mounted, shown } = presence(() => player.nowPlayingOpen(), SLIDE_MS);
   const height = signal(0);
   const width = signal(0);
   /** The content area's width and the big-cover title's, to slide the title between middle and left. */
@@ -947,19 +959,6 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
     const center = wall() ? (width() / 2 + LYRICS_TEXT_INSET) / 2 : areaWidth() / 2;
     return Math.max(16, center - titleWidth() / 2);
   };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  effect(() => {
-    const open = player.nowPlayingOpen();
-    if (timer) clearTimeout(timer);
-    if (open) {
-      mounted.set(true);
-      // One frame at the off-screen position first, so the slide has a start.
-      timer = setTimeout(() => shown.set(true), 16);
-    } else {
-      shown.set(false);
-      timer = setTimeout(() => mounted.set(false), SLIDE_MS + 50);
-    }
-  });
   const offset = () => height() || windowSize().height;
 
   return (
