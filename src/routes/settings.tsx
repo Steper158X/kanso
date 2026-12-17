@@ -6,7 +6,6 @@ import { wideLayout } from "../lib/layout";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
-import { Segmented } from "../components/common";
 import { Dropdown } from "../components/dropdown";
 import { Icon, type IconName } from "../components/icon";
 import { ServerForm } from "../components/server-form";
@@ -449,10 +448,10 @@ function AppearanceGroup() {
   return (
     <View>
       <Group title={t("settings.appearance")}>
-        <View class="gap-2 py-3">
-          <Text class="px-3 text-foreground">{t("settings.theme")}</Text>
-          <Segmented<Theme>
+        <Row label={t("settings.theme")}>
+          <Choice<Theme>
             testID="settings-theme"
+            label={t("settings.theme")}
             value={theme()}
             onChange={(value) => theme.set(value)}
             options={[
@@ -461,15 +460,12 @@ function AppearanceGroup() {
               { value: "dark", label: t("settings.theme.dark") },
             ]}
           />
-        </View>
+        </Row>
         <If when={glassSupported()}>
-          <View class="gap-2 py-3">
-            <View class="gap-0.5 px-3">
-              <Text class="text-foreground">{t("settings.uiStyle")}</Text>
-              <Text class="text-xs text-muted-foreground">{t("settings.uiStyleHint")}</Text>
-            </View>
-            <Segmented<UiStyle>
+          <Row label={t("settings.uiStyle")} hint={t("settings.uiStyleHint")}>
+            <Choice<UiStyle>
               testID="settings-ui-style"
+              label={t("settings.uiStyle")}
               value={uiStyle()}
               onChange={(value) => uiStyle.set(value)}
               options={[
@@ -477,7 +473,7 @@ function AppearanceGroup() {
                 { value: "glass", label: t("settings.uiStyle.glass") },
               ]}
             />
-          </View>
+          </Row>
         </If>
         <View class="gap-2 py-3">
           <Text class="px-3 text-foreground">{t("settings.accent")}</Text>
@@ -548,13 +544,10 @@ function AppearanceGroup() {
 
       <If when={wideLayout()}>
         <Group title={t("settings.group.layout")}>
-          <View class="gap-2 py-3">
-            <View class="gap-0.5 px-3">
-              <Text class="text-foreground">{t("settings.playerLayout")}</Text>
-              <Text class="text-xs text-muted-foreground">{t("settings.playerLayoutHint")}</Text>
-            </View>
-            <Segmented<PlayerLayout>
+          <Row label={t("settings.playerLayout")} hint={t("settings.playerLayoutHint")}>
+            <Choice<PlayerLayout>
               testID="settings-player-layout"
+              label={t("settings.playerLayout")}
               value={playerLayout()}
               onChange={(value) => setPlayerLayout(value)}
               options={[
@@ -562,14 +555,11 @@ function AppearanceGroup() {
                 { value: "floating", label: t("settings.playerLayout.floating") },
               ]}
             />
-          </View>
-          <View class="gap-2 py-3">
-            <View class="gap-0.5 px-3">
-              <Text class="text-foreground">{t("settings.nowPlayingStyle")}</Text>
-              <Text class="text-xs text-muted-foreground">{t("settings.nowPlayingStyleHint")}</Text>
-            </View>
-            <Segmented<NowPlayingStyle>
+          </Row>
+          <Row label={t("settings.nowPlayingStyle")} hint={t("settings.nowPlayingStyleHint")}>
+            <Choice<NowPlayingStyle>
               testID="settings-now-playing-style"
+              label={t("settings.nowPlayingStyle")}
               value={nowPlayingStyle()}
               onChange={(value) => nowPlayingStyle.set(value)}
               options={[
@@ -578,7 +568,7 @@ function AppearanceGroup() {
                 { value: "cover", label: t("settings.nowPlayingStyle.cover") },
               ]}
             />
-          </View>
+          </Row>
           <If when={nowPlayingStyle() === "cover"}>
             <Row label={t("settings.bigCoverTitle")} hint={t("settings.bigCoverTitleHint")}>
               <Toggle

@@ -308,11 +308,13 @@ test("switches display style to Liquid Glass and shows glass controls", async ()
   expect(app.shows("id:settings-glass-brightness")).toBe(false);
   expect(app.shows("id:settings-glass-blur")).toBe(false);
 
-  await app.press("id:settings-ui-style-glass");
+  await app.press("id:settings-ui-style");
+  await app.press("id:settings-ui-style-option-glass");
   await app.waitFor("id:settings-glass-brightness");
   await app.waitFor("id:settings-glass-blur");
 
-  await app.press("id:settings-ui-style-standard");
+  await app.press("id:settings-ui-style");
+  await app.press("id:settings-ui-style-option-standard");
   await app.waitUntil(() => !app.shows("id:settings-glass-brightness"));
   expect(app.shows("id:settings-glass-blur")).toBe(false);
 });
@@ -379,8 +381,9 @@ test("home title shows server name, album header shows back icon only, and Liqui
   await app.waitFor("id:home");
 
   await app.press("id:side-settings");
-  await app.waitFor("id:settings-ui-style-glass");
-  await app.press("id:settings-ui-style-glass");
+  await app.waitFor("id:settings-ui-style");
+  await app.press("id:settings-ui-style");
+  await app.press("id:settings-ui-style-option-glass");
   await app.waitFor("id:settings-glass-brightness");
   await app.press("id:settings-close");
   await app.waitUntil(() => !app.shows("id:settings"));
@@ -419,7 +422,8 @@ test("switches player bar between docked and floating layout", async () => {
 
   await app.press("id:side-settings");
   await app.waitFor("id:settings-player-layout");
-  await app.press("id:settings-player-layout-floating");
+  await app.press("id:settings-player-layout");
+  await app.press("id:settings-player-layout-option-floating");
   await app.waitUntil(() => app.storage()["kanso:playerLayout"] === '"floating"');
   await app.press("id:settings-close");
   await app.waitUntil(() => !app.shows("id:settings"));
@@ -434,8 +438,9 @@ test("switches player bar between docked and floating layout", async () => {
   expect(floatingBg).not.toMatch(/ff$/i);
 
   await app.press("id:side-settings");
-  await app.waitFor("id:settings-player-layout-docked");
-  await app.press("id:settings-player-layout-docked");
+  await app.waitFor("id:settings-player-layout");
+  await app.press("id:settings-player-layout");
+  await app.press("id:settings-player-layout-option-docked");
   await app.waitUntil(() => app.storage()["kanso:playerLayout"] === '"docked"');
   await app.press("id:settings-close");
   await app.waitUntil(() => !app.shows("id:settings"));
