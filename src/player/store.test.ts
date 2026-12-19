@@ -172,6 +172,21 @@ test("falls back to a FLAC conversion when the device cannot decode", async () =
   player.dispose();
 });
 
+test("a FLAC Windows cannot open falls back to MP3", async () => {
+  const { player } = await setup();
+  player.playNow([{ id: "big", title: "Big cover", duration: 206, suffix: "flac" }]);
+  const first = FakeEngine.last();
+  expect(new URL(first.src).searchParams.has("format")).toBe(false);
+  first.emit("error", "network", "The source cannot be played (unsupported format, or not found). (0xC00D36C4)");
+  const second = FakeEngine.last();
+  expect(second).not.toBe(first);
+  const url = new URL(second.src);
+  expect(url.searchParams.get("format")).toBe("mp3");
+  expect(url.searchParams.get("maxBitRate")).toBe("320");
+  expect(player.state().error).toBe(null);
+  player.dispose();
+});
+
 test("queue editing keeps the current song", async () => {
   const { player } = await setup();
   player.playNow(songs(3), 1);
