@@ -90,6 +90,15 @@ const INITIAL_STATE: PlayerState = {
 
 /** Engine errors that mean "this device cannot decode it", not "it did not arrive". */
 const FORMAT_ERRORS = new Set(["decode", "not-supported"]);
+/**
+ * Windows' media player reports a source it cannot open as a "network" error
+ * carrying MF_E_UNSUPPORTED_BYTESTREAM_TYPE.
+ */
+const FORMAT_HRESULT = /0xC00D36C4/i;
+
+function isFormatError(code: string, message: string) {
+  return FORMAT_ERRORS.has(code) || FORMAT_HRESULT.test(message);
+}
 
 export function createPlayer(options: PlayerOptions = {}) {
   const servers = options.servers ?? useServers();
@@ -286,7 +295,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     const failed = source;
     if (!failed) return;
     const position = engine?.currentTime || state().position;
-    const useCompatibility = FORMAT_ERRORS.has(code) && !!failed.compatibilityUrl;
+    const useCompatibility = isFormatError(code, message) && !!failed.compatibilityUrl;
     const url = useCompatibility ? failed.compatibilityUrl : failed.fallbackUrl;
     if (url) {
       patch({ position, error: null, loading: true });

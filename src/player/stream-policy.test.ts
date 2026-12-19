@@ -31,6 +31,20 @@ test("web and android engines fall back from DSD", () => {
   }
 });
 
+test("FLAC sources fall back to MP3, since FLAC would be the same file", () => {
+  const mp3 = { format: "mp3", maxBitRate: 320 };
+  for (const source of [{ suffix: "flac" }, { suffix: " .FLAC " }, { contentType: "audio/x-flac" }]) {
+    expect(planStream(source, "web", {}, null).compatibility).toEqual(mp3);
+    expect(planStream(source, "web", { format: "raw" }, null).compatibility).toEqual(mp3);
+    expect(planStream(source, "android", flac, null).compatibility).toEqual(mp3);
+    expect(planStream(source, "web", {}, "C:\\Music\\song.flac").compatibility).toEqual(mp3);
+  }
+  // A conversion the device could not play still falls back to the original.
+  expect(planStream({ suffix: "flac" }, "web", preferred, null).compatibility).toEqual(flac);
+  expect(planStream({ suffix: "flac" }, "web", { maxBitRate: 256 }, null).compatibility).toEqual(flac);
+  expect(planStream({ suffix: "mp3" }, "web", {}, null).compatibility).toEqual(flac);
+});
+
 test("mpv plays everything as preferred", () => {
   expect(planStream({ suffix: "DSF" }, "mpv", preferred, "track.dsf")).toEqual({ useLocal: true, primary: preferred });
   expect(planStream({ suffix: "DSF" }, "mpv", preferred, null)).toEqual({ useLocal: false, primary: preferred });
