@@ -1,9 +1,9 @@
 //! Kanso's Rust (an nshm of the app's own): `SecureStore`, the server
 //! passwords in the platform's credential store, through the keyring crates:
 //! Windows' Credential Manager, the Secret Service on Linux (GNOME Keyring,
-//! KWallet), the Keychain on macOS and iOS, and on Android SharedPreferences
-//! encrypted with a key of the Android Keystore (nsh's Android host sets up
-//! `ndk-context`, which that store reads).
+//! KWallet), the Keychain on macOS, the protected data store on iOS, and on
+//! Android SharedPreferences encrypted with a key of the Android Keystore
+//! (nsh's Android host sets up `ndk-context`, which that store reads).
 //!
 //! Headless runs (`nsh test`) get a fake in its place: an in-memory store, so
 //! tests never touch this machine's credentials.
@@ -78,8 +78,10 @@ fn init_store() -> Result<(), String> {
             keyring_core::set_default_store(windows_native_keyring_store::Store::new()?);
             #[cfg(target_os = "linux")]
             keyring_core::set_default_store(zbus_secret_service_keyring_store::Store::new()?);
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             keyring_core::set_default_store(apple_native_keyring_store::keychain::Store::new()?);
+            #[cfg(target_os = "ios")]
+            keyring_core::set_default_store(apple_native_keyring_store::protected::Store::new()?);
             #[cfg(target_os = "android")]
             keyring_core::set_default_store(android_native_keyring_store::Store::new()?);
             Ok(())
