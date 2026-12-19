@@ -56,11 +56,12 @@ function Get-BuildTools {
   }
 }
 
-# The packages. The .deb and .rpm write a suffix their own way (0.0.2.beta.3).
+# The packages. The .deb and .rpm write a suffix their own way: since nsh
+# 0.10 with a tilde (0.0.4~beta.1), which sorts before the release itself.
 $apk = "Kanso-$version.apk"
 $windows = "Kanso-$version-windows-x86_64.zip"
 $linux = "Kanso-$version-linux-x86_64.tar.gz"
-$packageVersion = $version -replace '-', '.'
+$packageVersion = $version -replace '-', '~'
 $expected = @($windows, "Kanso-setup.exe", $linux, "Kanso-x86_64.AppImage",
   "kanso_${packageVersion}_amd64.deb", "kanso-$packageVersion-1.x86_64.rpm", $apk)
 $present = @(Get-ChildItem $Dir -File | Where-Object { $expected -ccontains $_.Name } | ForEach-Object Name)
