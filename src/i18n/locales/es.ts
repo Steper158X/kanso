@@ -384,7 +384,6 @@ export const es: PartialMessages = {
   "viz.opacity": "Opacidad",
   "player.lyricsLoading": "Cargando letra…",
   "player.lyricsEmpty": "No hay letra para esta canción",
-  "player.lyricsOff": "La letra está desactivada en Ajustes",
 
   "settings.title": "Ajustes",
   "settings.appearance": "Apariencia",
@@ -596,8 +595,8 @@ export const es: PartialMessages = {
   "settings.lyricsBlur.soft": "Suave",
   "settings.lyricsBlur.strong": "Intenso",
   "settings.lyricsMode": "Mostrar letra",
-  "settings.lyricsModeHint": "Sin letra, la línea entera o cada palabra al cantarse.",
-  "settings.lyricsMode.off": "Desactivada",
+  "settings.lyricsModeHint": "Karaoke palabra por palabra, la línea entera resaltada o texto estático sin efectos.",
+  "settings.lyricsMode.static": "Estática",
   "settings.lyricsMode.line": "Línea",
   "settings.lyricsMode.karaoke": "Karaoke, palabra por palabra",
   "settings.sideLyrics": "Letra junto a la cola",

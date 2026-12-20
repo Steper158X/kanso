@@ -382,7 +382,6 @@ export const th: Record<MessageKey, string> = {
   "viz.opacity": "ความทึบ",
   "player.lyricsLoading": "กำลังโหลดเนื้อเพลง…",
   "player.lyricsEmpty": "เพลงนี้ยังไม่มีเนื้อเพลง",
-  "player.lyricsOff": "ปิดเนื้อเพลงไว้ในการตั้งค่า",
 
   "settings.title": "ตั้งค่า",
   "settings.appearance": "รูปลักษณ์",
@@ -597,8 +596,8 @@ export const th: Record<MessageKey, string> = {
   "settings.lyricsBlur.soft": "เบา",
   "settings.lyricsBlur.strong": "มาก",
   "settings.lyricsMode": "การแสดงเนื้อเพลง",
-  "settings.lyricsModeHint": "ไม่แสดงเนื้อเพลง แสดงทั้งบรรทัด หรือไฮไลต์ทีละคำตามเสียงร้อง",
-  "settings.lyricsMode.off": "ปิด",
+  "settings.lyricsModeHint": "คาราโอเกะทีละคำ ไฮไลต์ทั้งบรรทัด หรือข้อความนิ่งไม่มีเอฟเฟกต์",
+  "settings.lyricsMode.static": "ไม่มีเอฟเฟกต์",
   "settings.lyricsMode.line": "ทีละบรรทัด",
   "settings.lyricsMode.karaoke": "คาราโอเกะ ทีละคำ",
   "settings.sideLyrics": "แสดงเนื้อเพลงข้างคิว",

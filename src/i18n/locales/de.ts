@@ -384,7 +384,6 @@ export const de: PartialMessages = {
   "viz.opacity": "Deckkraft",
   "player.lyricsLoading": "Songtext wird geladen…",
   "player.lyricsEmpty": "Kein Songtext für diesen Song",
-  "player.lyricsOff": "Songtexte sind in den Einstellungen ausgeschaltet",
 
   "settings.title": "Einstellungen",
   "settings.appearance": "Darstellung",
@@ -596,8 +595,8 @@ export const de: PartialMessages = {
   "settings.lyricsBlur.soft": "Leicht",
   "settings.lyricsBlur.strong": "Stark",
   "settings.lyricsMode": "Songtext-Anzeige",
-  "settings.lyricsModeHint": "Kein Songtext, die ganze Zeile oder jedes Wort, wenn es gesungen wird.",
-  "settings.lyricsMode.off": "Aus",
+  "settings.lyricsModeHint": "Karaoke Wort für Wort, die ganze Zeile hervorgehoben oder statischer Text ohne Effekte.",
+  "settings.lyricsMode.static": "Statisch",
   "settings.lyricsMode.line": "Zeile",
   "settings.lyricsMode.karaoke": "Karaoke, Wort für Wort",
   "settings.sideLyrics": "Songtext neben der Warteschlange",

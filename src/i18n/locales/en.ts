@@ -382,7 +382,6 @@ export const en = {
   "viz.opacity": "Opacity",
   "player.lyricsLoading": "Loading lyrics…",
   "player.lyricsEmpty": "No lyrics for this song",
-  "player.lyricsOff": "Lyrics are turned off in Settings",
 
   "settings.title": "Settings",
   "settings.appearance": "Appearance",
@@ -600,8 +599,8 @@ export const en = {
   "settings.lyricsBlur.soft": "Soft",
   "settings.lyricsBlur.strong": "Strong",
   "settings.lyricsMode": "Lyrics display",
-  "settings.lyricsModeHint": "Show no lyrics, the whole line, or each word as it is sung.",
-  "settings.lyricsMode.off": "Off",
+  "settings.lyricsModeHint": "Karaoke word by word, the whole line lit, or static text without effects.",
+  "settings.lyricsMode.static": "Static",
   "settings.lyricsMode.line": "Line",
   "settings.lyricsMode.karaoke": "Karaoke, word by word",
   "settings.sideLyrics": "Lyrics beside the queue",

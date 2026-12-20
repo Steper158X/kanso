@@ -55,10 +55,12 @@ export const glassSupported = () => platform.os !== "linux";
  */
 export type NowPlayingStyle = "classic" | "tilt" | "cover";
 /**
- * How lyrics show: not at all, the sung line lit as a whole, or karaoke, lighting each word as it
- * is sung (with the source's word timings, or timings guessed from the line's).
+ * How lyrics show: as static text without effects (no highlight, auto-scroll or transitions), the
+ * sung line lit as a whole, or karaoke, lighting each word as it is sung (with the source's word
+ * timings, or timings guessed from the line's).
  */
-export type LyricsMode = "off" | "line" | "karaoke";
+export type LyricsMode = "static" | "line" | "karaoke";
+export const LYRICS_MODES: readonly LyricsMode[] = ["static", "line", "karaoke"];
 /** Blur of synced lyric lines around the one being sung. */
 export type LyricsBlur = "off" | "soft" | "strong";
 /** How the albums page loads more: numbered pages, or appending on scroll. */
@@ -189,7 +191,10 @@ export const lrclibLyrics = setting("lrclibLyrics", false, optIn);
 export const neteaseLyrics = setting("neteaseLyrics", false, optIn);
 /** Show a small reading line (romaji, pinyin, …) under each lyric line. */
 export const phoneticLyrics = setting("phoneticLyrics", false, optIn);
-export const lyricsMode = setting<LyricsMode>("lyricsMode", DEFAULT_LYRICS_MODE, oneOf(["off", "line", "karaoke"] as const));
+/** A saved `"off"`, the static mode's first name, reads as static. */
+export const lyricsMode = setting<LyricsMode>("lyricsMode", DEFAULT_LYRICS_MODE, (saved, fallback) =>
+  oneOf(LYRICS_MODES)(saved === "off" ? "static" : saved, fallback),
+);
 export const lyricsBlur = setting<LyricsBlur>("lyricsBlur", "soft", oneOf(["off", "soft", "strong"] as const));
 /** Blur more the further a line is from the sung one, instead of evenly. */
 export const lyricsBlurSmooth = setting("lyricsBlurSmooth", true, optOut);

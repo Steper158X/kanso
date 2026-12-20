@@ -49,7 +49,7 @@ import { useCoverCache } from "./state/cover-cache";
 import { useDownloads } from "./state/downloads";
 import { useServers } from "./state/servers";
 import { coverSource } from "./components/cover";
-import { initSettings, lyricsMode, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
+import { initSettings, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
 import { openSettings, settingsOpen } from "./state/settings-dialog";
 import { toasts } from "./state/toasts";
 
@@ -473,7 +473,7 @@ const PANEL_MS = 320;
 
 function QueuePanel() {
   const player = usePlayer();
-  const lyricsWanted = () => sideLyrics() && lyricsMode() !== "off" && !!player.current();
+  const lyricsWanted = () => sideLyrics() && !!player.current();
   const queueWanted = () => player.queueOpen();
   const open = () => (queueWanted() || lyricsWanted()) && !player.nowPlayingOpen();
   // While it slides out, keep showing what it showed rather than going blank.
