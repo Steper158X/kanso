@@ -13,6 +13,7 @@ const LINKS: { route: Route | { name: "settings" }; label: MessageKey; icon: Ico
   { route: { name: "artists" }, label: "nav.artists", icon: "Users" },
   { route: { name: "albums", type: "alphabeticalByName", title: "" }, label: "nav.albums", icon: "Disc3" },
   { route: { name: "genres" }, label: "nav.genres", icon: "Tags" },
+  { route: { name: "radio" }, label: "nav.radio", icon: "Radio" },
   { route: { name: "downloads" }, label: "nav.downloads", icon: "Download" },
   { route: { name: "profile" }, label: "nav.profile", icon: "UserRound" },
   { route: { name: "settings" }, label: "nav.settings", icon: "Settings" },

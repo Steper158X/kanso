@@ -7,6 +7,8 @@ import type {
   AlbumListType,
   Artist,
   Genre,
+  InternetRadioStation,
+  InternetRadioStationInput,
   LyricLine,
   Lyrics,
   Playlist,
@@ -705,6 +707,45 @@ export class SubsonicClient {
       albums: (body.searchResult3?.album ?? []) as Album[],
       songs: (body.searchResult3?.song ?? []) as Song[],
     };
+  }
+
+  // --------------------------------------------------------- internet radio
+  async getInternetRadioStations(): Promise<InternetRadioStation[]> {
+    const body = await this.request("getInternetRadioStations");
+    return toArray<any>(body.internetRadioStations?.internetRadioStation)
+      .filter((station) => station?.id != null && station?.streamUrl)
+      .map((station) => {
+        // Subsonic says `homePageUrl`; some servers send `homepageUrl`.
+        const homePage = String(station.homePageUrl ?? station.homepageUrl ?? "").trim();
+        return {
+          id: String(station.id),
+          name: String(station.name ?? "").trim() || String(station.streamUrl),
+          streamUrl: String(station.streamUrl),
+          ...(homePage ? { homePageUrl: homePage } : {}),
+        };
+      });
+  }
+
+  /** Admins only; other accounts get error 50. */
+  async createInternetRadioStation(station: InternetRadioStationInput): Promise<void> {
+    await this.request("createInternetRadioStation", {
+      streamUrl: station.streamUrl,
+      name: station.name,
+      homepageUrl: station.homePageUrl,
+    });
+  }
+
+  async updateInternetRadioStation(id: string, station: InternetRadioStationInput): Promise<void> {
+    await this.request("updateInternetRadioStation", {
+      id,
+      streamUrl: station.streamUrl,
+      name: station.name,
+      homepageUrl: station.homePageUrl,
+    });
+  }
+
+  async deleteInternetRadioStation(id: string): Promise<void> {
+    await this.request("deleteInternetRadioStation", { id });
   }
 
   // ------------------------------------------------------------- annotation

@@ -1,7 +1,7 @@
 import { batch, signal, type Accessor } from "nsh";
 import { t } from "../i18n";
 import { readSetting, writeSetting } from "../lib/storage";
-import type { Song } from "../lib/types";
+import type { InternetRadioStation, Song } from "../lib/types";
 import { useServers, type ServersStore } from "../state/servers";
 import { useDownloads } from "../state/downloads";
 import { maxBitRate, scrobble, streamFormat, preferLocal } from "../state/settings";
@@ -35,6 +35,11 @@ export interface PlayerState {
   sourceName: string | null;
   /** Track radio: the queue keeps growing with songs Navidrome finds similar. */
   radio: boolean;
+  /**
+   * An internet radio station playing in place of the queue. The queue stays
+   * as it was (and is what gets saved); stopping the station returns to it.
+   */
+  station: InternetRadioStation | null;
 }
 
 interface PersistedPlayer {
@@ -86,7 +91,13 @@ const INITIAL_STATE: PlayerState = {
   error: null,
   sourceName: null,
   radio: false,
+  station: null,
 };
+
+/** Waits before each attempt to reach a station again after its stream drops. */
+export const STATION_RETRY_DELAYS = [1000, 3000, 6000];
+/** Seconds a station has to play before a later drop counts as a new failure. */
+const STATION_STEADY_SECONDS = 15;
 
 /** Engine errors that mean "this device cannot decode it", not "it did not arrive". */
 const FORMAT_ERRORS = new Set(["decode", "not-supported"]);
@@ -123,6 +134,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   const sleepDeadline = signal<number | null>(null);
   const radioLoading = signal(false);
   const loadedUrl = signal<string | null>(null);
+  const stationSignal = signal<InternetRadioStation | null>(null);
   // Star and rating state shared by the player bar and every track list, so
   // changing it anywhere updates all of them.
   const starOverrides = signal<Record<string, boolean>>({});
@@ -144,6 +156,9 @@ export function createPlayer(options: PlayerOptions = {}) {
   let radioFetching = false;
   /** Bumped per playback request, so a play still waiting for the server can be called off. */
   let connectionWait = 0;
+  /** Reconnects tried since the station last played steadily. */
+  let stationRetries = 0;
+  let stationRetryTimer: ReturnType<typeof setTimeout> | undefined;
   let lastServerId: string | null = servers.activeId();
 
   const current = (): Song | null => currentSignal();
@@ -154,7 +169,9 @@ export function createPlayer(options: PlayerOptions = {}) {
     const next = { ...previous, ...change };
     batch(() => {
       stateSignal.set(next);
-      currentSignal.set(next.queue[next.index] ?? null);
+      // A station is not a song: song features (lyrics, stars, scrobbles) see nothing playing.
+      currentSignal.set(next.station ? null : next.queue[next.index] ?? null);
+      stationSignal.set(next.station);
       queueSignal.set(next.queue);
       indexSignal.set(next.index);
       playingSignal.set(next.playing);
@@ -173,7 +190,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     }
     if (next.index !== previous.index && settingsLoaded) savePosition();
     if (next.volume !== previous.volume || next.muted !== previous.muted) applyVolume();
-    if (!next.queue[next.index]) nowPlayingOpen.set(false);
+    if (!next.queue[next.index] || next.station) nowPlayingOpen.set(false);
     keepRadioGoing();
   }
 
@@ -239,11 +256,18 @@ export function createPlayer(options: PlayerOptions = {}) {
     // sent a seek as soon as it loads, so a resume seeks once it plays.
     resumeAt = position > 0 ? position : 0;
     created.onLoad((duration) => {
-      if (!live()) return;
+      if (!live() || state().station) return;
       if (Number.isFinite(duration) && duration > 0) patch({ duration });
     });
     created.onProgress((currentTime, duration) => {
       if (!live()) return;
+      if (state().station) {
+        // A live stream has no position to show or save; it only proves the
+        // stream is flowing again.
+        if (currentTime >= STATION_STEADY_SECONDS) stationRetries = 0;
+        if (state().loading) patch({ loading: false });
+        return;
+      }
       if (resumeAt > 0) {
         const at = resumeAt;
         resumeAt = 0;
@@ -264,7 +288,10 @@ export function createPlayer(options: PlayerOptions = {}) {
       if (live()) patch({ loading: buffering });
     });
     created.onEnd(() => {
-      if (live()) advance(true);
+      if (!live()) return;
+      // A live stream never ends on its own: the connection dropped.
+      if (state().station) reconnectStation();
+      else advance(true);
     });
     created.onError((code, message) => {
       if (live()) handleEngineError(code, message);
@@ -294,6 +321,11 @@ export function createPlayer(options: PlayerOptions = {}) {
   function handleEngineError(code: string, message: string) {
     const failed = source;
     if (!failed) return;
+    if (state().station) {
+      console.warn("Station stream failed", code, message);
+      reconnectStation();
+      return;
+    }
     const position = engine?.currentTime || state().position;
     const useCompatibility = isFormatError(code, message) && !!failed.compatibilityUrl;
     const url = useCompatibility ? failed.compatibilityUrl : failed.fallbackUrl;
@@ -335,6 +367,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   function loadAndPlay(index: number, options: { autoplay?: boolean; position?: number } = {}) {
     const track = state().queue[index];
     if (!track) return;
+    if (state().station) leaveStation();
     const wait = ++connectionWait;
     if (!servers.client() && !localFile(track)) {
       // Right after launch the saved server is still being reached; play once
@@ -397,6 +430,12 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function play() {
+    const station = state().station;
+    if (station) {
+      // Live radio picks up where the station is now, not where it paused.
+      startStation(station);
+      return;
+    }
     const { queue, index, position } = state();
     if (!queue.length) return;
     if (index < 0) {
@@ -412,6 +451,7 @@ export function createPlayer(options: PlayerOptions = {}) {
 
   function pause() {
     connectionWait += 1;
+    clearTimeout(stationRetryTimer);
     if (source) source.autoplay = false;
     engine?.pause();
     patch({ playing: false, loading: false });
@@ -419,6 +459,10 @@ export function createPlayer(options: PlayerOptions = {}) {
 
   /** Pause and rewind to the start of the current track. */
   function stop() {
+    if (state().station) {
+      stopStation();
+      return;
+    }
     pause();
     if (state().index >= 0) seek(0);
   }
@@ -457,10 +501,12 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function next() {
+    if (state().station) return;
     advance(false);
   }
 
   function previous() {
+    if (state().station) return;
     if (state().position > 3) {
       seek(0);
       return;
@@ -470,6 +516,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function seek(seconds: number) {
+    if (state().station) return;
     const duration = state().duration || current()?.duration || 0;
     const value = Math.min(Math.max(seconds, 0), duration > 0 ? duration : seconds);
     if (!Number.isFinite(value)) return;
@@ -516,10 +563,12 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function resetQueue() {
+    clearTimeout(stationRetryTimer);
     releaseEngine();
     loadedUrl.set(null);
     stopRadio();
     patch({
+      station: null,
       queue: [],
       index: -1,
       playing: false,
@@ -558,6 +607,13 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function clearQueue() {
+    if (state().station) {
+      // The station keeps playing; only the songs behind it go.
+      stopRadio();
+      patch({ queue: [], index: -1, position: 0, duration: 0, sourceName: null });
+      toast(t("toast.queueCleared"));
+      return;
+    }
     resetQueue();
     toast(t("toast.queueCleared"));
   }
@@ -573,7 +629,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     if (index === currentIndex) {
       const target = Math.min(index, queue.length - 1);
       patch({ queue, index: target });
-      loadAndPlay(target, { autoplay: playing });
+      if (!state().station) loadAndPlay(target, { autoplay: playing });
       return;
     }
     patch({ queue, index: index < currentIndex ? currentIndex - 1 : currentIndex });
@@ -623,6 +679,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function startRadio(song: Song) {
+    if (state().station) leaveStation();
     const sourceName = t("radio.source", { name: song.title });
     const playing = current();
     if (playing?.id === song.id) {
@@ -637,6 +694,66 @@ export function createPlayer(options: PlayerOptions = {}) {
     const pending = extendRadio(song, true);
     patch({ radio: true });
     void pending;
+  }
+
+  // ------------------------------------------------------ internet radio
+
+  function startStation(station: InternetRadioStation) {
+    clearTimeout(stationRetryTimer);
+    patch({ station, playing: true, loading: true, error: null });
+    // The stream URL is the station's own server, not Navidrome's stream call.
+    startEngine({ url: station.streamUrl }, 0, true);
+  }
+
+  /** Plays an internet radio station; the queue waits behind it. */
+  function playStation(station: InternetRadioStation) {
+    if (!station.streamUrl) return;
+    connectionWait += 1;
+    stopRadio();
+    stationRetries = 0;
+    lyricsOpen.set(false);
+    nowPlayingOpen.set(false);
+    startStation(station);
+  }
+
+  /** The stream dropped or failed: try again a few times, then say so once. */
+  function reconnectStation() {
+    const station = state().station;
+    if (!station) return;
+    const autoplay = source?.autoplay ?? true;
+    releaseEngine();
+    if (!autoplay) {
+      patch({ playing: false, loading: false });
+      return;
+    }
+    const delay = STATION_RETRY_DELAYS[stationRetries];
+    if (delay === undefined) {
+      stationRetries = 0;
+      patch({ playing: false, loading: false, error: t("stations.streamError") });
+      return;
+    }
+    stationRetries += 1;
+    patch({ playing: true, loading: true, error: null });
+    clearTimeout(stationRetryTimer);
+    stationRetryTimer = setTimeout(() => {
+      if (state().station === station && state().playing) startStation(station);
+    }, delay);
+  }
+
+  /** Drops the station without touching the engine the caller starts next. */
+  function leaveStation() {
+    clearTimeout(stationRetryTimer);
+    stationRetries = 0;
+    releaseEngine();
+    loadedUrl.set(null);
+    patch({ station: null, playing: false, loading: false, error: null });
+  }
+
+  /** Stops the station and goes back to the queue, paused where it was. */
+  function stopStation() {
+    if (!state().station) return;
+    connectionWait += 1;
+    leaveStation();
   }
 
   // --------------------------------------------------------- sleep timer
@@ -697,6 +814,8 @@ export function createPlayer(options: PlayerOptions = {}) {
   // ------------------------------------------------------------- saving
 
   function savePosition() {
+    // The queue's place is unchanged while a station plays.
+    if (state().station) return;
     const payload: PersistedPosition = {
       serverId: servers.activeId(),
       songId: current()?.id,
@@ -806,6 +925,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   function dispose() {
     saveNow();
     cancelSleepTimer();
+    clearTimeout(stationRetryTimer);
     releaseEngine();
     clearInterval(positionTimer);
     if (saveTimer) clearTimeout(saveTimer);
@@ -848,6 +968,11 @@ export function createPlayer(options: PlayerOptions = {}) {
     playSong,
     startRadio,
     stopRadio,
+    /** The internet radio station playing now, if any (then `current()` is null). */
+    station: () => stationSignal(),
+    playStation,
+    stopStation,
+    isCurrentStation: (stationId: string) => stationSignal()?.id === stationId,
     /** True while the radio is fetching more songs for the queue. */
     radioLoading: () => radioLoading(),
     addToQueue,

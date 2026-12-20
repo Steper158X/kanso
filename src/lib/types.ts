@@ -149,3 +149,17 @@ export type AlbumListType =
   | "alphabeticalByArtist"
   | "starred"
   | "highest";
+
+/** A Subsonic internet radio station: a live stream the station itself serves. */
+export interface InternetRadioStation {
+  id: string;
+  name: string;
+  streamUrl: string;
+  homePageUrl?: string;
+}
+
+export interface InternetRadioStationInput {
+  name: string;
+  streamUrl: string;
+  homePageUrl?: string;
+}

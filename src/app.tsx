@@ -39,6 +39,7 @@ import { GenrePage, GenresPage } from "./routes/genres";
 import { LibraryPage } from "./routes/library";
 import { PlaylistPage } from "./routes/playlist";
 import { PlaylistsPage } from "./routes/playlists";
+import { RadioPage } from "./routes/radio";
 import { ProfilePage } from "./routes/profile";
 import { SearchPage } from "./routes/search";
 import { SettingsDialog } from "./routes/settings";
@@ -148,7 +149,7 @@ function title(route: Route): string {
 const INLINE_BAR: Route["name"][] = ["album", "artist", "playlist"];
 
 /** Pages that draw their own title row (big title with actions beside it) in place of the bar. */
-const OWN_TITLE: Route["name"][] = ["artists", "genres", "playlists"];
+const OWN_TITLE: Route["name"][] = ["artists", "genres", "playlists", "radio"];
 
 /** Sidebar sections that keep their bar on top but title it as big as the pages above do. */
 const BIG_TITLE: Route["name"][] = ["home", "search", "favorites", "downloads", "profile"];
@@ -178,6 +179,8 @@ function Page(props: { route: Route; topBar?: JSX.Element; ownTitle?: OwnTitle; 
       return <GenresPage ownTitle={props.ownTitle} />;
     case "genre":
       return <GenrePage genre={route.genre} />;
+    case "radio":
+      return <RadioPage ownTitle={props.ownTitle} />;
     case "library":
       return <LibraryPage />;
     case "downloads":
@@ -305,7 +308,7 @@ const TABS: { route: TabRoute; label: MessageKey; icon: IconName }[] = [
   { route: "settings", label: "nav.settings", icon: "Settings" },
 ];
 
-type Root = "home" | "search" | "favorites" | "playlists" | "artists" | "genres" | "downloads" | "profile";
+type Root = "home" | "search" | "favorites" | "playlists" | "artists" | "genres" | "radio" | "downloads" | "profile";
 const SIDEBAR: { route: Root | "settings"; label: MessageKey; icon: IconName }[] = [
   { route: "home", label: "nav.home", icon: "House" },
   { route: "search", label: "nav.search", icon: "Search" },
@@ -313,6 +316,7 @@ const SIDEBAR: { route: Root | "settings"; label: MessageKey; icon: IconName }[]
   { route: "playlists", label: "nav.playlists", icon: "ListMusic" },
   { route: "artists", label: "nav.artists", icon: "Users" },
   { route: "genres", label: "nav.genres", icon: "Tags" },
+  { route: "radio", label: "nav.radio", icon: "Radio" },
   { route: "downloads", label: "nav.downloads", icon: "Download" },
   { route: "profile", label: "nav.profile", icon: "UserRound" },
   { route: "settings", label: "nav.settings", icon: "Settings" },
@@ -415,7 +419,7 @@ function Toasts() {
   const player = usePlayer();
   const bottomOffset = () => {
     const tabSpace = wide() ? 0 : 60;
-    const barSpace = playerBarSpace() || (player.current() ? (wide() ? 96 : 82) : 0);
+    const barSpace = playerBarSpace() || (player.current() || player.station() ? (wide() ? 96 : 82) : 0);
     return tabSpace + barSpace + 16;
   };
   return (
@@ -524,7 +528,7 @@ const wide = wideLayout;
 function WindowHeader() {
   const win = currentWindow();
   const player = usePlayer();
-  const heading = () => (player.playing() ? player.current()?.title : undefined) || t("app.name");
+  const heading = () => (player.playing() ? player.current()?.title ?? player.station()?.name : undefined) || t("app.name");
   return (
     <View
       testID="window-header"
