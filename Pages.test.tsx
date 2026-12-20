@@ -527,7 +527,8 @@ test("switches player bar between docked and floating layout", async () => {
   expect(compactBar.y + compactBar.height).toBeLessThan(tab.y);
 
   await app.press("id:tab-library");
-  await app.scroll("id:library-settings", compactBar.height);
+  // Far enough to clear the bar with every Library row above it.
+  await app.scroll("id:library-settings", compactBar.height * 2);
   await app.press("id:library-settings");
   await app.waitFor("id:settings-section-appearance");
   await app.press("id:settings-section-appearance");
@@ -966,6 +967,8 @@ test("the artist page hides the biography and similar artists when the server ha
   expect(app.shows("id:artist-bio")).toBe(false);
   expect(app.shows("text:About")).toBe(false);
   expect(app.shows("id:similar-artists")).toBe(false);
+});
+
 const jazz = { id: "st1", name: "Jazz FM", streamUrl: "https://jazz.example/live", homePageUrl: "https://www.jazz.example" };
 const stationsList = (list: object[]) => ({
   "GET https://music.test/rest/getInternetRadioStations*": ok({ internetRadioStations: { internetRadioStation: list } }),
@@ -991,7 +994,7 @@ test("desktop Radio plays a station live from its own stream", async () => {
   expect(app.shows("id:station-edit-st1")).toBe(false);
   await app.press("id:station-st1");
   await app.waitUntil(() => app.audio().some((call) => call.command === "open" && call.src === "https://jazz.example/live"));
-  await app.waitFor("id:station-title >> text:Jazz FM");
+  await app.waitFor("id:player-bar >> text:Jazz FM");
   await app.waitFor("id:station-live");
   await app.waitFor("id:window-header >> text:Jazz FM");
   // Live: no seek bar, no skipping, no song actions.
@@ -1023,7 +1026,7 @@ test("admins add a station, and a refused delete shows its error once", async ()
   await app.type("id:station-name", "Blues");
   await app.type("id:station-stream", "not a url");
   await app.press("id:station-confirm");
-  await app.waitFor("id:station-error >> text:Enter a valid http(s) URL.");
+  await app.waitFor("id:station-form >> text:Enter a valid http(s) URL.");
   await app.clear("id:station-stream");
   await app.type("id:station-stream", "https://blues.example/live");
   await app.press("id:station-confirm");
@@ -1035,7 +1038,7 @@ test("admins add a station, and a refused delete shows its error once", async ()
   await app.press("id:station-delete-st1");
   await app.waitFor("id:station-delete");
   await app.press("id:station-delete >> id:station-confirm");
-  await app.waitFor("id:station-delete >> id:station-error");
+  await app.waitFor("id:station-delete >> text:This account is not allowed to use the API.");
   expect(app.texts().filter((text) => text === "This account is not allowed to use the API.").length).toBe(1);
 });
 
