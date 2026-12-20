@@ -24,6 +24,9 @@ type Params = Record<string, ParamValue | ParamValue[]>;
 type Json = Record<string, any>;
 
 /** Error coming from the Subsonic API or the transport layer. */
+/** The `star` / `unstar` parameter that names what kind of item an id is. */
+export type StarField = "id" | "albumId" | "artistId";
+
 export class SubsonicError extends Error {
   code: number;
   constructor(code: number, message: string) {
@@ -620,16 +623,16 @@ export class SubsonicClient {
   }
 
   // ------------------------------------------------------------- annotation
-  /** `field`: "albumId" stars an album (ID3), "id" a song. */
-  async star(id: string, field: "id" | "albumId" = "id"): Promise<void> {
+  /** `field`: "albumId" stars an album (ID3), "artistId" an artist (ID3), "id" a song. */
+  async star(id: string, field: StarField = "id"): Promise<void> {
     await this.request("star", { [field]: id });
   }
 
-  async unstar(id: string, field: "id" | "albumId" = "id"): Promise<void> {
+  async unstar(id: string, field: StarField = "id"): Promise<void> {
     await this.request("unstar", { [field]: id });
   }
 
-  /** Rating 1–5, or 0 to clear it. */
+  /** Rating 1–5, or 0 to clear it. Takes a song, album or (on Navidrome) artist id. */
   async setRating(id: string, rating: number): Promise<void> {
     await this.request("setRating", { id, rating });
   }

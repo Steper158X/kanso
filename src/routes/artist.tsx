@@ -2,11 +2,13 @@ import { openUrl, resource, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button } from "../components/button";
 import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section, Shelf } from "../components/common";
 import { Cover } from "../components/cover";
+import { FavoriteButton, RatingStars, useConnectedClient } from "../components/favorite-rating";
 import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t } from "../i18n";
 import { loadArtistInfo, type Biography } from "../lib/artist-info";
+import type { Artist } from "../lib/types";
 import { pageBgClass } from "../lib/glass";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
@@ -54,6 +56,27 @@ function ArtistBiography(props: { biography: Biography }) {
         </View>
       </View>
     </Section>
+  );
+}
+
+/** The artist's heart and 1–5 stars, as on an album page. */
+function ArtistActions(props: { artist: Artist }) {
+  const client = useConnectedClient();
+  return (
+    <View testID="artist-actions" class="-ml-2 flex-row items-center gap-1">
+      <FavoriteButton
+        testID="artist-star"
+        starred={!!props.artist.starred}
+        onChange={(next) => (next ? client().star(props.artist.id, "artistId") : client().unstar(props.artist.id, "artistId"))}
+      />
+      <RatingStars
+        testID="artist-rating"
+        label={t("artists.rate")}
+        rating={props.artist.userRating ?? 0}
+        refusedKind="artist"
+        onRate={(value) => client().setRating(props.artist.id, value)}
+      />
+    </View>
   );
 }
 
@@ -122,6 +145,7 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
                 {data()!.artist.name}
               </Text>
               <Text class="text-sm text-muted-foreground">{`${data()!.albums.length} ${t("units.albums")}`}</Text>
+              <ArtistActions artist={data()!.artist} />
             </View>
           </View>
           <If when={songs().length > 0}>

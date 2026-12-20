@@ -186,6 +186,7 @@ export const es: PartialMessages = {
   "artists.empty": "No se encontraron artistas",
   "artists.albums": "Álbumes",
   "artists.topSongs": "Canciones populares",
+  "artists.rate": "Valorar a este artista",
 
   "album.playAll": "Reproducir todo",
   "album.shufflePlay": "Aleatorio",

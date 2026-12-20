@@ -75,6 +75,8 @@ export interface Artist {
   coverArt?: string;
   artistImageUrl?: string;
   starred?: string;
+  /** 1–5; Navidrome rates artists, other servers may leave it out. */
+  userRating?: number;
 }
 
 export interface Playlist {

@@ -184,6 +184,7 @@ export const en = {
   "artists.empty": "No artists found",
   "artists.albums": "Albums",
   "artists.topSongs": "Top songs",
+  "artists.rate": "Rate this artist",
 
   "album.playAll": "Play all",
   "album.shufflePlay": "Shuffle",

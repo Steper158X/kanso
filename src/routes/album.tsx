@@ -4,14 +4,14 @@ import { Dialog } from "nsh/base";
 import { Button } from "../components/button";
 import { Cover, coverSource } from "../components/cover";
 import { Dropdown } from "../components/dropdown";
+import { FavoriteButton, RatingStars, useConnectedClient } from "../components/favorite-rating";
 import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
-import { t, type MessageKey } from "../i18n";
+import { t } from "../i18n";
 import { formatTime } from "../lib/format";
 import { useCoverColor } from "../lib/cover-color";
 import { isDark, isGlass, pageBgClass } from "../lib/glass";
-import { subsonicErrorKey } from "../lib/subsonic";
 import { titleBarHeight } from "../lib/title-bar";
 import type { Album, Song } from "../lib/types";
 import { openArtist } from "../navigation";
@@ -20,7 +20,6 @@ import { usePlayer } from "../player/store";
 import { useDownloads } from "../state/downloads";
 import { usePlaylists } from "../state/playlists";
 import { useServers } from "../state/servers";
-import { toast } from "../state/toasts";
 import { belowTitleBar, centerBelowTitleBar, TitleBarGap } from "../components/title-bar";
 import { systemBarInsets } from "../lib/system-bars";
 
@@ -55,48 +54,20 @@ export function ActionIcon(props: { testID?: string; label: string; onPress: () 
 
 /** Heart, download, more and the 1–5 stars of an album. */
 function AlbumActions(props: { album: Album; songs: Song[] }) {
-  const servers = useServers();
   const player = usePlayer();
   const downloads = useDownloads();
   const playlists = usePlaylists();
-  const starred = signal(!!props.album.starred);
-  const rating = signal(props.album.userRating ?? 0);
-  const hoverRating = signal(0);
-
-  async function toggleStar() {
-    const client = servers.client();
-    if (!client) return;
-    const next = !starred();
-    starred.set(next);
-    try {
-      if (next) await client.star(props.album.id, "albumId");
-      else await client.unstar(props.album.id, "albumId");
-    } catch (error) {
-      starred.set(!next);
-      toast(t(subsonicErrorKey(error) as MessageKey), undefined, "error");
-    }
-  }
-  async function rate(value: number) {
-    const client = servers.client();
-    if (!client) return;
-    const next = value === rating() ? 0 : value;
-    const previous = rating();
-    rating.set(next);
-    try {
-      await client.setRating(props.album.id, next);
-    } catch (error) {
-      rating.set(previous);
-      toast(t(subsonicErrorKey(error) as MessageKey), undefined, "error");
-    }
-  }
+  const client = useConnectedClient();
   const allDownloaded = () =>
     props.songs.length > 0 && props.songs.every((song) => downloads.status(song)?.state === "done");
 
   return (
     <View class="flex-row items-center gap-1">
-      <ActionIcon testID="album-star" label={t(starred() ? "action.unlike" : "action.like")} onPress={() => void toggleStar()}>
-        <Icon name="Heart" size={18} filled={starred()} color={starred() ? "primary" : "foreground"} />
-      </ActionIcon>
+      <FavoriteButton
+        testID="album-star"
+        starred={!!props.album.starred}
+        onChange={(next) => (next ? client().star(props.album.id, "albumId") : client().unstar(props.album.id, "albumId"))}
+      />
       <If when={downloads.available()}>
         <ActionIcon
           testID="download-all"
@@ -129,25 +100,7 @@ function AlbumActions(props: { album: Album; songs: Song[] }) {
         <Icon name="Ellipsis" size={18} color="foreground" />
       </Dropdown>
       <View class="mx-3 h-6 w-px bg-border" />
-      <View testID="album-rating" class="flex-row items-center" onMouseLeave={() => hoverRating.set(0)}>
-        <Each of={[1, 2, 3, 4, 5]}>
-          {(value) => (
-            <Button
-              accessibilityLabel={value() === 1 ? t("rating.oneStar") : t("rating.stars", { count: value() })}
-              class="p-0.5"
-              onMouseEnter={() => hoverRating.set(value())}
-              onPress={() => void rate(value())}
-            >
-              <Icon
-                name="Star"
-                size={17}
-                filled={value() <= (hoverRating() || rating())}
-                color={value() <= (hoverRating() || rating()) ? "primary" : "muted-foreground"}
-              />
-            </Button>
-          )}
-        </Each>
-      </View>
+      <RatingStars testID="album-rating" rating={props.album.userRating ?? 0} onRate={(value) => client().setRating(props.album.id, value)} />
     </View>
   );
 }
