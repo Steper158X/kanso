@@ -590,8 +590,11 @@ export function createPlayer(options: PlayerOptions = {}) {
     const safeIndex = Math.min(Math.max(index, 0), list.length - 1);
     restored = true;
     pendingRestore = null;
-    releaseEngine();
-    loadedUrl.set(null);
+    // A paused station keeps its place; only the queue behind it changes.
+    if (!state().station) {
+      releaseEngine();
+      loadedUrl.set(null);
+    }
     stopRadio();
     patch({
       queue: [...list],

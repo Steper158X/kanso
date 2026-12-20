@@ -424,3 +424,17 @@ test("the saved queue never holds a station", async () => {
   const saved = await readSetting<{ queue: Song[] } | null>("player", null);
   expect(saved?.queue.map((song) => song.id)).toEqual(["s0", "s1"]);
 });
+
+test("a queue from another device goes behind a paused station", async () => {
+  const { player } = await setup();
+  player.playStation(station);
+  player.pause();
+  const engine = FakeEngine.last();
+  expect(player.loadQueue(songs(2), 1, 30)).toBe(true);
+  expect(player.station()?.id).toBe("st1");
+  expect(engine.disposed).toBe(false);
+  player.stopStation();
+  expect(player.current()?.id).toBe("s1");
+  expect(player.state().position).toBe(30);
+  player.dispose();
+});
