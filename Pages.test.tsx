@@ -967,3 +967,72 @@ test("the artist page hides the biography and similar artists when the server ha
   expect(app.shows("text:About")).toBe(false);
   expect(app.shows("id:similar-artists")).toBe(false);
 });
+
+const artistPage = {
+  "GET https://music.test/rest/getArtist?*": ok({
+    artist: { id: "ar1", name: "Kanso Band", userRating: 2, album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] },
+  }),
+  "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+  "GET https://music.test/rest/unstar*": ok(),
+};
+
+async function openArtistFromSearch(app: Awaited<ReturnType<typeof connect>>) {
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "kanso");
+  await app.press("id:artist-ar1");
+  await app.waitFor("id:artist-star");
+}
+
+test("an artist is favorited and rated from its page", async () => {
+  const app = await connect("windows", {}, artistPage);
+  await openArtistFromSearch(app);
+  expect(app.accessibility("id:artist-star")?.selected).toBe(false);
+  expect(app.accessibility("id:artist-rating-2")?.selected).toBe(true);
+
+  await app.press("id:artist-star");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/star?") && url.includes("artistId=ar1")));
+  expect(app.accessibility("id:artist-star")?.selected).toBe(true);
+  await app.press("id:artist-star");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/unstar?") && url.includes("artistId=ar1")));
+  expect(app.accessibility("id:artist-star")?.selected).toBe(false);
+
+  await app.press("id:artist-rating-4");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("id=ar1") && url.includes("rating=4")));
+  expect(app.accessibility("id:artist-rating-4")?.selected).toBe(true);
+  // Pressing the current rating clears it.
+  await app.press("id:artist-rating-4");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("rating=0")));
+});
+
+test("an artist's heart turns back when the server fails", async () => {
+  const app = await connect("windows", {}, { ...artistPage, "GET https://music.test/rest/star*": { status: 500 } });
+  await openArtistFromSearch(app);
+  await app.press("id:artist-star");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/star?") && url.includes("artistId=ar1")));
+  await app.waitUntil(() => app.accessibility("id:artist-star")?.selected === false);
+});
+
+test("artist stars hide when the server refuses to rate artists", async () => {
+  const app = await connect("windows", {}, {
+    ...artistPage,
+    "GET https://music.test/rest/setRating*": {
+      body: { "subsonic-response": { status: "failed", version: "1.16.1", error: { code: 0, message: "Not supported" } } },
+    },
+  });
+  await openArtistFromSearch(app);
+  await app.press("id:artist-rating-3");
+  await app.waitUntil(() => !app.shows("id:artist-rating"));
+  expect(app.shows("id:artist-star")).toBe(true);
+});
+
+test("starred artists are listed in Favorites", async () => {
+  const app = await connect("windows", {}, {
+    "GET https://music.test/rest/getStarred2*": ok({
+      starred2: { song: [], album: [], artist: [{ id: "ar1", name: "Kanso Band", albumCount: 1, starred: "2026-12-01T00:00:00Z" }] },
+    }),
+  });
+  await app.press("id:tab-library");
+  await app.press("id:library-favorites");
+  await app.press("id:favorites-tab >> text:Artists");
+  await app.waitFor("id:artist-ar1");
+});

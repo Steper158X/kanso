@@ -185,6 +185,7 @@ export const th: Record<MessageKey, string> = {
   "artists.empty": "ไม่พบศิลปิน",
   "artists.albums": "อัลบั้ม",
   "artists.topSongs": "เพลงยอดนิยม",
+  "artists.rate": "ให้คะแนนศิลปินนี้",
 
   "album.playAll": "เล่นทั้งหมด",
   "album.shufflePlay": "สุ่มเล่น",

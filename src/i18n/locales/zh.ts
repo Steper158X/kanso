@@ -185,6 +185,7 @@ export const zh: PartialMessages = {
   "artists.empty": "未找到艺人",
   "artists.albums": "专辑",
   "artists.topSongs": "热门歌曲",
+  "artists.rate": "为此艺人评分",
 
   "album.playAll": "全部播放",
   "album.shufflePlay": "随机播放",
