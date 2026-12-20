@@ -9,7 +9,7 @@ import { openArtist } from "../navigation";
 import { useServers } from "../state/servers";
 
 /** An artist as a square portrait, cornered like an album cover, with the name and album count under it. */
-function ArtistCard(props: { artist: Artist }) {
+export function ArtistCard(props: { artist: Artist }) {
   const hovered = signal(false);
   return (
     <View

@@ -176,6 +176,10 @@ export const en = {
   "albums.sort.frequent": "Most played",
   "albums.empty": "No albums found",
 
+  "artists.about": "About",
+  "artists.similar": "Similar artists",
+  "artists.showMore": "Show more",
+  "artists.showLess": "Show less",
   "artists.title": "Artists",
   "artists.empty": "No artists found",
   "artists.albums": "Albums",

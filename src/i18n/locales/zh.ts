@@ -177,6 +177,10 @@ export const zh: PartialMessages = {
   "albums.sort.frequent": "最常播放",
   "albums.empty": "未找到专辑",
 
+  "artists.about": "简介",
+  "artists.similar": "相似艺人",
+  "artists.showMore": "展开",
+  "artists.showLess": "收起",
   "artists.title": "艺人",
   "artists.empty": "未找到艺人",
   "artists.albums": "专辑",

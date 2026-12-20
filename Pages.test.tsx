@@ -900,3 +900,70 @@ test("edits and deletes a saved server from settings", async () => {
   // The first server takes over, so the library stays open.
   await app.waitFor("id:settings-content >> text:Active");
 });
+
+test("the artist page shows the biography as text, its Read more link and similar artists", async () => {
+  const longBio = `${"Kanso Band make quiet records. ".repeat(20)}<br/><script>alert(1)</script><b>Formed</b> in 2001 &amp; still touring.`;
+  const app = await connect("windows", {}, {
+    "GET https://music.test/rest/getArtist?*": ok({ artist: { id: "ar1", name: "Kanso Band", album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] } }),
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+    "GET https://music.test/rest/getArtistInfo2?*": ok({
+      artistInfo2: {
+        biography: `${longBio} <a target="_blank" href="https://www.last.fm/music/Kanso+Band" rel="nofollow">Read more on Last.fm</a>`,
+        similarArtist: [{ id: "ar2", name: "Quiet Friends", albumCount: 2 }, { id: "", name: "Not here" }],
+      },
+    }),
+    "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
+  });
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-artists");
+  await app.press("id:artist-ar1");
+  await app.waitFor("id:artist-bio");
+
+  // Asked for only after the artist itself, so the page never waits on it.
+  const urls = app.requests().map(({ url }) => url);
+  const artistAt = urls.findIndex((url) => url.includes("/rest/getArtist?"));
+  const infoAt = urls.findIndex((url) => url.includes("/rest/getArtistInfo2?"));
+  expect(artistAt).toBeGreaterThanOrEqual(0);
+  expect(infoAt).toBeGreaterThan(artistAt);
+
+  const text = app.texts().find((shown) => shown.includes("quiet records"))!;
+  expect(text).toContain("Formed in 2001 & still touring.");
+  expect(text).not.toContain("<");
+  expect(text).not.toContain("alert");
+
+  const collapsed = app.layout("id:artist-bio-text")!.height;
+  await app.press("id:artist-bio-toggle");
+  await app.waitFor("text:Show less");
+  expect(app.layout("id:artist-bio-text")!.height).toBeGreaterThan(collapsed);
+  await app.press("id:artist-bio-toggle");
+  await app.waitFor("text:Show more");
+
+  await app.press("id:artist-bio-link");
+  expect(app.openedUrls()).toEqual(["https://www.last.fm/music/Kanso+Band"]);
+
+  await app.waitFor("id:similar-artists");
+  expect(app.shows("text:Not here")).toBe(false);
+  await app.press("id:similar-artists >> id:artist-ar2");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/getArtist?") && url.includes("id=ar2")));
+});
+
+test("the artist page hides the biography and similar artists when the server has none", async () => {
+  const app = await connect("windows", {}, {
+    "GET https://music.test/rest/getArtist?*": ok({ artist: { id: "ar1", name: "Kanso Band", album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] } }),
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+    "GET https://music.test/rest/getArtistInfo2?*": ok({ artistInfo2: { biography: "", similarArtist: [] } }),
+    "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
+  });
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-artists");
+  await app.press("id:artist-ar1");
+  await app.waitFor("text:Top songs");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/getArtistInfo2?")));
+  expect(app.shows("id:artist-bio")).toBe(false);
+  expect(app.shows("text:About")).toBe(false);
+  expect(app.shows("id:similar-artists")).toBe(false);
+});

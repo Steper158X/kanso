@@ -355,6 +355,20 @@ export class SubsonicClient {
     };
   }
 
+  /**
+   * The artist's biography and similar artists (Navidrome fills these from its
+   * Last.fm or Spotify agents). The biography is the server's raw HTML.
+   */
+  async getArtistInfo2(id: string, count = 12): Promise<{ biography: string; lastFmUrl?: string; similarArtists: Artist[] }> {
+    const body = await this.request("getArtistInfo2", { id, count });
+    const info = (body.artistInfo2 ?? {}) as Json;
+    return {
+      biography: typeof info.biography === "string" ? info.biography : "",
+      lastFmUrl: typeof info.lastFmUrl === "string" && info.lastFmUrl ? info.lastFmUrl : undefined,
+      similarArtists: toArray<Artist>(info.similarArtist),
+    };
+  }
+
   async getTopSongs(artistName: string, count = 20): Promise<Song[]> {
     try {
       const body = await this.request("getTopSongs", {
