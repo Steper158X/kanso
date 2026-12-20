@@ -21,12 +21,12 @@ export function coverSource(id: string | undefined, size: number, skipLocal?: st
 }
 
 /** Album or song artwork: from `coverSource`, or a placeholder. */
-export function Cover(props: { id?: string; size?: number; class?: string }) {
+export function Cover(props: { id?: string; size?: number; class?: string; testID?: string }) {
   /** A local copy that failed to load: use the server's. */
   const localFailed = signal<string | null>(null);
   const source = () => coverSource(props.id, props.size ?? 300, localFailed());
   return (
-    <View class={`relative overflow-hidden rounded-(--radius) bg-muted ${props.class ?? ""}`} style={glassCoverStyle()}>
+    <View testID={props.testID} class={`relative overflow-hidden rounded-(--radius) bg-muted ${props.class ?? ""}`} style={glassCoverStyle()}>
       <If when={source()} else={<View class="flex-1 items-center justify-center"><Icon name="Music" size={22} color="muted-foreground" /></View>}>
         <Image
           src={source()}
