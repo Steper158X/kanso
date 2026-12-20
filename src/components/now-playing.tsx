@@ -17,7 +17,8 @@ import { fetchNetease } from "../lib/netease";
 import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../player/lyrics";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
-import { bigCoverTitle, LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
+import { bigCoverTitle, LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lyricsMode, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
+import { karaokeWords } from "../lib/karaoke";
 import { Cover, coverSource, TiltCover } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
@@ -87,6 +88,14 @@ const WORD_LEAD = 0.05;
 
 /** The current song's lyrics, following playback. */
 export function LyricsView(props: { large?: boolean; compact?: boolean }) {
+  return (
+    <If when={lyricsMode() !== "off"} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsOff")}</Text>}>
+      <ShownLyrics large={props.large} compact={props.compact} />
+    </If>
+  );
+}
+
+function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
   const player = usePlayer();
   const servers = useServers();
   /** What the lyrics are looked up for: a new one for each song, server or provider change. */
@@ -142,11 +151,16 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
     const current = lyrics();
     return current?.synced ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
   });
+  /** The sung line's words to light one by one: karaoke only, guessed when the source has no word timings. */
+  const sungWords = computed(() => {
+    const current = lyrics();
+    return current?.synced && lyricsMode() === "karaoke" ? karaokeWords(current.lines, active()) : undefined;
+  });
   /**
-   * The playback position, advanced every frame while the sung line has word timings: the player
+   * The playback position, advanced every frame while the sung line has words to light: the player
    * reports it about 4 times a second, too coarse to light words as they are sung.
    */
-  const timedWords = computed(() => Boolean(lyrics()?.lines[active()]?.words));
+  const timedWords = computed(() => Boolean(sungWords()));
   /** The position advanced by frames since the player last reported `player.position()`. */
   const framed = keyed<number, number | null>(() => player.position(), () => null);
   const clock = () => (player.playing() && timedWords() ? (framed() ?? player.position()) : player.position());
@@ -162,7 +176,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   });
   /** How many words of the sung line have started; a computed, so spans restyle once per word. */
   const litWords = computed(() => {
-    const words = lyrics()?.lines[active()]?.words;
+    const words = sungWords();
     if (!words) return 0;
     const now = clock() + WORD_LEAD;
     let count = 0;
@@ -305,8 +319,8 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
               index() === active() || (active() < 0 && !waiting()) ? "text-foreground" : "text-foreground/90"
             }`}
           >
-            <If when={index() === active() && line().words} else={line().value}>
-              {line().words!.map((word, position) => (
+            <If when={index() === active() && sungWords()} else={line().value}>
+              {sungWords()!.map((word, position) => (
                 <Text class={position < litWords() ? "text-foreground" : "text-foreground/40"}>{word.text}</Text>
               ))}
             </If>
@@ -868,14 +882,16 @@ export function NowPlaying() {
           </View>
 
           <View class="flex-row items-center justify-between px-2">
-            <IconButton
-              testID="now-playing-lyrics"
-              icon="MicVocal"
-              size={17}
-              label={t("player.lyrics")}
-              active={panel() === "lyrics"}
-              onPress={() => togglePanel("lyrics")}
-            />
+            <If when={lyricsMode() !== "off"} else={<View class="size-12" />}>
+              <IconButton
+                testID="now-playing-lyrics"
+                icon="MicVocal"
+                size={17}
+                label={t("player.lyrics")}
+                active={panel() === "lyrics"}
+                onPress={() => togglePanel("lyrics")}
+              />
+            </If>
             <SleepTimerControl />
             <IconButton
               testID="now-playing-queue"
@@ -1070,14 +1086,16 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
           </View>
 
           <View class="flex-row justify-end gap-1 px-3 pb-3">
-            <IconButton
-              testID="now-playing-lyrics"
-              icon="MicVocal"
-              size={18}
-              label={t("player.lyrics")}
-              active={panel() === "lyrics"}
-              onPress={() => togglePanel("lyrics")}
-            />
+            <If when={lyricsMode() !== "off"}>
+              <IconButton
+                testID="now-playing-lyrics"
+                icon="MicVocal"
+                size={18}
+                label={t("player.lyrics")}
+                active={panel() === "lyrics"}
+                onPress={() => togglePanel("lyrics")}
+              />
+            </If>
             <IconButton
               testID="now-playing-queue"
               icon="ListMusic"

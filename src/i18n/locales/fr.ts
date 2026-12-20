@@ -378,6 +378,7 @@ export const fr: PartialMessages = {
   "viz.opacity": "Opacité",
   "player.lyricsLoading": "Chargement des paroles…",
   "player.lyricsEmpty": "Pas de paroles pour ce titre",
+  "player.lyricsOff": "Les paroles sont désactivées dans les réglages",
 
   "settings.title": "Paramètres",
   "settings.appearance": "Apparence",
@@ -573,11 +574,9 @@ export const fr: PartialMessages = {
   "settings.lyricsDesc": "Affichage des paroles dans le lecteur",
   "settings.lyricsSources": "Sources des paroles",
   "settings.lrclibLyrics": "Paroles de LRCLIB",
-  "settings.lrclibLyricsHint":
-    "Cherche les paroles sur LRCLIB, une base de paroles gratuite, quand ton serveur n'en a pas ou pas synchronisées mot à mot. Certaines chansons s'illuminent alors mot par mot. Envoie le titre, l'artiste et l'album à lrclib.net.",
+  "settings.lrclibLyricsHint": "Base de paroles gratuite et communautaire sur lrclib.net.",
   "settings.neteaseLyrics": "Paroles de NetEase Cloud Music",
-  "settings.neteaseLyricsHint":
-    "Si LRCLIB n'a pas non plus les temps par mot, essaie NetEase Cloud Music, qui les a pour bien plus de chansons, surtout chinoises, japonaises et coréennes. C'est une API non officielle qui peut cesser de fonctionner. Envoie le titre et l'artiste à music.163.com, en Chine.",
+  "settings.neteaseLyricsHint": "API non officielle de NetEase Cloud Music sur music.163.com.",
   "settings.phoneticLyrics": "Paroles phonétiques",
   "settings.phoneticLyricsHint":
     "Affiche la prononciation des lignes en japonais, coréen et chinois sur une petite seconde ligne. Utilise les lectures du fichier de paroles lorsqu’il en contient.",
@@ -587,6 +586,11 @@ export const fr: PartialMessages = {
   "settings.lyricsBlur.off": "Désactivé",
   "settings.lyricsBlur.soft": "Léger",
   "settings.lyricsBlur.strong": "Fort",
+  "settings.lyricsMode": "Affichage des paroles",
+  "settings.lyricsModeHint": "Aucune parole, la ligne entière, ou chaque mot au moment où il est chanté.",
+  "settings.lyricsMode.off": "Désactivées",
+  "settings.lyricsMode.line": "Ligne",
+  "settings.lyricsMode.karaoke": "Karaoké, mot par mot",
   "settings.sideLyrics": "Paroles à côté de la file d’attente",
   "settings.sideLyricsHint":
     "Garde les paroles du titre en cours à droite. Elles occupent toute la hauteur, ou la moitié supérieure quand la file d’attente est ouverte.",

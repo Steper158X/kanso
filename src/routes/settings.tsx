@@ -39,6 +39,7 @@ import {
   neteaseLyrics,
   phoneticLyrics,
   lyricsBlur,
+  lyricsMode,
   bigCoverTitle,
   nowPlayingStyle,
   lyricsBlurSmooth,
@@ -61,6 +62,7 @@ import {
   type Accent,
   type Font,
   type LyricsBlur,
+  type LyricsMode,
   type NowPlayingStyle,
   type PlayerLayout,
   type StreamFormat,
@@ -898,6 +900,18 @@ function DownloadsSection() {
 function LyricsGroup() {
   return (
     <Group title={t("settings.lyrics")}>
+      <Row label={t("settings.lyricsMode")} hint={t("settings.lyricsModeHint")}>
+        <Choice<LyricsMode>
+          testID="settings-lyrics-mode"
+          label={t("settings.lyricsMode")}
+          value={lyricsMode()}
+          options={(["off", "line", "karaoke"] as const).map((value) => ({
+            value,
+            label: t(`settings.lyricsMode.${value}`),
+          }))}
+          onChange={(value) => lyricsMode.set(value)}
+        />
+      </Row>
       <Row label={t("settings.sideLyrics")} hint={t("settings.sideLyricsHint")}>
         <Toggle
           testID="settings-side-lyrics"

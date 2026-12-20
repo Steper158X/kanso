@@ -153,6 +153,13 @@ test("library opens a playlist and settings", async () => {
   await app.press("id:settings-back");
   await app.waitFor("id:settings-menu");
   await app.press("id:settings-section-lyrics");
+  // Lyrics display starts on karaoke, which lights word timings as before.
+  expect(app.storage()["kanso:lyricsMode"]).toBeUndefined();
+  await app.waitFor("id:settings-lyrics-mode >> text:Karaoke, word by word");
+  await app.press("id:settings-lyrics-mode");
+  await app.press("id:settings-lyrics-mode-option-off");
+  await app.waitUntil(() => app.storage()["kanso:lyricsMode"] === '"off"');
+  await app.waitFor("id:settings-lyrics-mode >> text:Off");
   await app.press("id:settings-phonetic");
   await app.waitUntil(() => app.storage()["kanso:phoneticLyrics"] === "true");
   // Lyrics sources sit in a card of their own, both off until turned on.

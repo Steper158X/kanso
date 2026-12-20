@@ -376,6 +376,7 @@ export const th: Record<MessageKey, string> = {
   "viz.opacity": "ความทึบ",
   "player.lyricsLoading": "กำลังโหลดเนื้อเพลง…",
   "player.lyricsEmpty": "เพลงนี้ยังไม่มีเนื้อเพลง",
+  "player.lyricsOff": "ปิดเนื้อเพลงไว้ในการตั้งค่า",
 
   "settings.title": "ตั้งค่า",
   "settings.appearance": "รูปลักษณ์",
@@ -574,11 +575,9 @@ export const th: Record<MessageKey, string> = {
   "settings.lyricsDesc": "การแสดงเนื้อเพลงในหน้าเล่นเพลง",
   "settings.lyricsSources": "แหล่งเนื้อเพลง",
   "settings.lrclibLyrics": "เนื้อเพลงจาก LRCLIB",
-  "settings.lrclibLyricsHint":
-    "ค้นเนื้อเพลงจาก LRCLIB ฐานข้อมูลเนื้อเพลงฟรี เมื่อเซิร์ฟเวอร์ไม่มีเนื้อเพลง หรือมีแต่ไม่มีจังหวะทีละคำ บางเพลงจะไฮไลต์ทีละคำ ระบบจะส่งชื่อเพลง ศิลปิน และอัลบั้มไปที่ lrclib.net",
+  "settings.lrclibLyricsHint": "ฐานข้อมูลเนื้อเพลงฟรีจากชุมชน ที่ lrclib.net",
   "settings.neteaseLyrics": "เนื้อเพลงจาก NetEase Cloud Music",
-  "settings.neteaseLyricsHint":
-    "ถ้า LRCLIB ก็ไม่มีจังหวะทีละคำ จะลองหาจาก NetEase Cloud Music ซึ่งมีจังหวะทีละคำในเพลงมากกว่า โดยเฉพาะเพลงจีน ญี่ปุ่น และเกาหลี เป็น API ไม่เป็นทางการ อาจใช้ไม่ได้เมื่อไรก็ได้ ระบบจะส่งชื่อเพลงและศิลปินไปที่ music.163.com ในจีน",
+  "settings.neteaseLyricsHint": "API ไม่เป็นทางการของ NetEase Cloud Music ที่ music.163.com",
   "settings.phoneticLyrics": "คำอ่านเนื้อเพลง",
   "settings.phoneticLyricsHint":
     "แสดงคำอ่านของเนื้อเพลงภาษาญี่ปุ่น เกาหลี และจีน เป็นบรรทัดเล็กด้านล่าง ถ้าไฟล์เนื้อเพลงมีคำอ่านอยู่แล้วจะใช้ของไฟล์ก่อน",
@@ -588,6 +587,11 @@ export const th: Record<MessageKey, string> = {
   "settings.lyricsBlur.off": "ปิด",
   "settings.lyricsBlur.soft": "เบา",
   "settings.lyricsBlur.strong": "มาก",
+  "settings.lyricsMode": "การแสดงเนื้อเพลง",
+  "settings.lyricsModeHint": "ไม่แสดงเนื้อเพลง แสดงทั้งบรรทัด หรือไฮไลต์ทีละคำตามเสียงร้อง",
+  "settings.lyricsMode.off": "ปิด",
+  "settings.lyricsMode.line": "ทีละบรรทัด",
+  "settings.lyricsMode.karaoke": "คาราโอเกะ ทีละคำ",
   "settings.sideLyrics": "แสดงเนื้อเพลงข้างคิว",
   "settings.sideLyricsHint":
     "แสดงเนื้อเพลงของเพลงที่กำลังเล่นไว้ด้านขวา ใช้ความสูงเต็ม หรือครึ่งบนเมื่อเปิดคิว",

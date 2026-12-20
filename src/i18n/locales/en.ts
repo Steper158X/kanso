@@ -376,6 +376,7 @@ export const en = {
   "viz.opacity": "Opacity",
   "player.lyricsLoading": "Loading lyrics…",
   "player.lyricsEmpty": "No lyrics for this song",
+  "player.lyricsOff": "Lyrics are turned off in Settings",
 
   "settings.title": "Settings",
   "settings.appearance": "Appearance",
@@ -577,11 +578,9 @@ export const en = {
   "settings.lyricsDesc": "How lyrics are shown in the player",
   "settings.lyricsSources": "Lyrics sources",
   "settings.lrclibLyrics": "LRCLIB lyrics",
-  "settings.lrclibLyricsHint":
-    "Look up lyrics on LRCLIB, a free lyrics database, when your server has none or has them without word timings. Some songs then light up word by word. Sends the song's title, artist and album to lrclib.net.",
+  "settings.lrclibLyricsHint": "Free community lyrics database at lrclib.net.",
   "settings.neteaseLyrics": "NetEase Cloud Music lyrics",
-  "settings.neteaseLyricsHint":
-    "If LRCLIB has no word timings either, try NetEase Cloud Music, which has them for many more songs, especially Chinese, Japanese and Korean ones. It is an unofficial API and may stop working. Sends the song's title and artist to music.163.com in China.",
+  "settings.neteaseLyricsHint": "Unofficial NetEase Cloud Music API at music.163.com.",
   "settings.phoneticLyrics": "Phonetic lyrics",
   "settings.phoneticLyricsHint":
     "Show how to read Japanese, Korean and Chinese lines in a small second line. Uses readings from the lyrics file when it has them.",
@@ -591,6 +590,11 @@ export const en = {
   "settings.lyricsBlur.off": "Off",
   "settings.lyricsBlur.soft": "Soft",
   "settings.lyricsBlur.strong": "Strong",
+  "settings.lyricsMode": "Lyrics display",
+  "settings.lyricsModeHint": "Show no lyrics, the whole line, or each word as it is sung.",
+  "settings.lyricsMode.off": "Off",
+  "settings.lyricsMode.line": "Line",
+  "settings.lyricsMode.karaoke": "Karaoke, word by word",
   "settings.sideLyrics": "Lyrics beside the queue",
   "settings.sideLyricsHint":
     "Keep the lyrics of the playing song on the right. They take the full height, or the top half while the queue is open.",
