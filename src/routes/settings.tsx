@@ -40,6 +40,7 @@ import {
   phoneticLyrics,
   lyricsBlur,
   lyricsMode,
+  LYRICS_MODES,
   bigCoverTitle,
   nowPlayingStyle,
   lyricsBlurSmooth,
@@ -914,7 +915,7 @@ function LyricsGroup() {
           testID="settings-lyrics-mode"
           label={t("settings.lyricsMode")}
           value={lyricsMode()}
-          options={(["off", "line", "karaoke"] as const).map((value) => ({
+          options={LYRICS_MODES.map((value) => ({
             value,
             label: t(`settings.lyricsMode.${value}`),
           }))}

@@ -226,6 +226,50 @@ test("NetEase lyrics light up word by word when only it is turned on", async () 
   expect(color("world")).not.toBe(color("Hello "));
 }, 30000);
 
+test("static lyrics show every line plainly, also for a saved Off", async () => {
+  const synced = (storage: Record<string, string>) =>
+    open("./App.tsx", {
+      network: {
+        ...network,
+        "GET https://music.test/rest/getAlbum?*": ok({
+          album: { id: "al1", name: "Blue Album", song: [{ id: "s1", title: "First Song", artist: "Kanso Band", duration: 200 }] },
+        }),
+        "GET https://music.test/rest/getLyricsBySongId*": ok({
+          lyricsList: {
+            structuredLyrics: [
+              { lang: "en", synced: true, line: [{ start: 0, value: "First line" }, { start: 60000, value: "Second line" }] },
+            ],
+          },
+        }),
+      },
+      storage,
+      clock: {},
+    });
+  const play = async (app: Awaited<ReturnType<typeof synced>>) => {
+    await app.waitFor("id:server-url");
+    await app.type("id:server-url", "music.test");
+    await app.type("id:server-username", "me");
+    await app.type("id:server-password", "pw");
+    await app.press("id:server-submit");
+    await app.press("id:newest-album-al1");
+    await app.press("id:song-s1");
+    await app.press("id:player-open");
+    await app.press("id:now-playing-lyrics");
+    await app.waitFor("text:Second line");
+  };
+
+  // Karaoke dims the line not sung yet.
+  const karaoke = await synced({});
+  await play(karaoke);
+  await karaoke.waitUntil(() => (karaoke.viewStyle("id:lyrics-line-1")?.opacity ?? 1) < 0.9);
+
+  // Off, as 0.0.4 betas saved it, is the static mode: the button stays and no line is dimmed.
+  const still = await synced({ "kanso:lyricsMode": '"off"' });
+  await play(still);
+  expect(still.viewStyle("id:lyrics-line-1")?.opacity ?? 1).toBe(1);
+  expect(still.viewStyle("id:lyrics-line-0")?.opacity ?? 1).toBe(1);
+}, 40000);
+
 test("big cover style fills the left side beside the lyrics, and centers the artwork without them", async () => {
   const app = await open("./App.tsx", {
     network,

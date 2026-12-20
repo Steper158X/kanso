@@ -381,7 +381,6 @@ export const zh: PartialMessages = {
   "viz.opacity": "不透明度",
   "player.lyricsLoading": "正在加载歌词…",
   "player.lyricsEmpty": "这首歌没有歌词",
-  "player.lyricsOff": "歌词已在设置中关闭",
 
   "settings.title": "设置",
   "settings.appearance": "外观",
@@ -588,8 +587,8 @@ export const zh: PartialMessages = {
   "settings.lyricsBlur.soft": "轻微",
   "settings.lyricsBlur.strong": "强烈",
   "settings.lyricsMode": "歌词显示",
-  "settings.lyricsModeHint": "不显示歌词、整行高亮，或随演唱逐字高亮。",
-  "settings.lyricsMode.off": "关闭",
+  "settings.lyricsModeHint": "逐字卡拉 OK、整行高亮，或无效果的静态文字。",
+  "settings.lyricsMode.static": "静态",
   "settings.lyricsMode.line": "逐行",
   "settings.lyricsMode.karaoke": "卡拉 OK，逐字",
   "settings.sideLyrics": "在队列旁显示歌词",

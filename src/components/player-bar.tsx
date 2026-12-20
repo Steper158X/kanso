@@ -6,7 +6,7 @@ import { formatTime } from "../lib/format";
 import { glassBarStyle, glassPanelStyle, glassPrimaryButtonStyle, isDark, isGlass } from "../lib/glass";
 import { openAlbum, openArtist } from "../navigation";
 import { usePlayer } from "../player/store";
-import { lyricsMode, playerLayout } from "../state/settings";
+import { playerLayout } from "../state/settings";
 import { RangeSlider } from "./controls";
 import { Cover } from "./cover";
 import { Icon, type IconName } from "./icon";
@@ -504,16 +504,14 @@ function SongBar() {
 
             <View class="min-w-0 flex-1 flex-row items-center justify-end gap-1">
               <SleepTimerControl />
-              <If when={lyricsMode() !== "off"}>
-                <BarIconButton
-                  testID="player-lyrics"
-                  icon="MicVocal"
-                  size={17}
-                  active={player.lyricsOpen() && player.nowPlayingOpen()}
-                  label={t("player.lyrics")}
-                  onPress={() => player.toggleLyrics()}
-                />
-              </If>
+              <BarIconButton
+                testID="player-lyrics"
+                icon="MicVocal"
+                size={17}
+                active={player.lyricsOpen() && player.nowPlayingOpen()}
+                label={t("player.lyrics")}
+                onPress={() => player.toggleLyrics()}
+              />
               <Button
                 testID="player-queue"
                 selected={queueShown()}

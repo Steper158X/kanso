@@ -88,14 +88,6 @@ const WORD_LEAD = 0.05;
 
 /** The current song's lyrics, following playback. */
 export function LyricsView(props: { large?: boolean; compact?: boolean }) {
-  return (
-    <If when={lyricsMode() !== "off"} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsOff")}</Text>}>
-      <ShownLyrics large={props.large} compact={props.compact} />
-    </If>
-  );
-}
-
-function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
   const player = usePlayer();
   const servers = useServers();
   /** What the lyrics are looked up for: a new one for each song, server or provider change. */
@@ -145,11 +137,16 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
     };
   });
 
+  /**
+   * Synced lyrics that follow playback: the sung line lit and kept in the middle. Static mode shows
+   * them as plain text instead, without highlights, auto-scroll or transitions.
+   */
+  const animated = () => Boolean(lyrics()?.synced) && lyricsMode() !== "static";
   // A computed, so the per-line styles below only run again when the sung
   // line changes, not on every progress tick.
   const active = computed(() => {
     const current = lyrics();
-    return current?.synced ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
+    return animated() && current ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
   });
   /** The sung line's words to light one by one: karaoke only, guessed when the source has no word timings. */
   const sungWords = computed(() => {
@@ -184,7 +181,7 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
     return count;
   });
   /** Synced lyrics before their first line: every line waits, dimmed. */
-  const waiting = () => Boolean(lyrics()?.synced) && active() < 0;
+  const waiting = () => animated() && active() < 0;
   /** The pointer is over the lyrics: every line is sharp. */
   const hovered = signal(false);
   /** The line under the pointer, or -1: while hovering, only it and the sung line are drawn at full brightness. */
@@ -206,7 +203,7 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
   const edgeFade = (index: number) => {
     const frame = lineFrames()[index];
     const height = viewport();
-    if (!lyrics()?.synced || !frame || !height) return 1;
+    if (!animated() || !frame || !height) return 1;
     const top = frame.y - shift();
     const bottom = height - (frame.y + frame.height - shift());
     return Math.min(1, Math.max(0, Math.min(top, bottom) / EDGE_FADE));
@@ -214,6 +211,8 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
 
   /** Each line eases between sung and not sung: blur, brightness and a slight lift in size. */
   const lineStyle = (index: number): ViewStyle => {
+    // Static: every line plain and still, the same size and place as when animated.
+    if (lyricsMode() === "static") return { padding: BLUR_ROOM, margin: -BLUR_ROOM };
     const current = active();
     const sung = index === current;
     const near = current >= 0 && Math.abs(index - current) === 1;
@@ -304,6 +303,7 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
       {(line, index) => {
         const reading = () => readings()?.lines[index()]?.phonetic ?? line().phonetic;
         return <View
+          testID={`lyrics-line-${index()}`}
           class={line().start !== undefined ? "cursor-pointer" : undefined}
           style={lineStyle(index())}
           onMouseEnter={() => hoveredLine.set(index())}
@@ -338,7 +338,7 @@ function ShownLyrics(props: { large?: boolean; compact?: boolean }) {
       <If when={lyrics() !== undefined} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsLoading")}</Text>}>
         <If when={lyrics()?.lines.length} else={<Text class="m-auto text-muted-foreground">{t("player.lyricsEmpty")}</Text>}>
           <If
-            when={lyrics()?.synced}
+            when={animated()}
             else={
               <Scroll class="flex-1" contentClass={`${lineClass} py-8`}>
                 {lines()}
@@ -882,16 +882,14 @@ export function NowPlaying() {
           </View>
 
           <View class="flex-row items-center justify-between px-2">
-            <If when={lyricsMode() !== "off"} else={<View class="size-12" />}>
-              <IconButton
-                testID="now-playing-lyrics"
-                icon="MicVocal"
-                size={17}
-                label={t("player.lyrics")}
-                active={panel() === "lyrics"}
-                onPress={() => togglePanel("lyrics")}
-              />
-            </If>
+            <IconButton
+              testID="now-playing-lyrics"
+              icon="MicVocal"
+              size={17}
+              label={t("player.lyrics")}
+              active={panel() === "lyrics"}
+              onPress={() => togglePanel("lyrics")}
+            />
             <SleepTimerControl />
             <IconButton
               testID="now-playing-queue"
@@ -1086,16 +1084,14 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
           </View>
 
           <View class="flex-row justify-end gap-1 px-3 pb-3">
-            <If when={lyricsMode() !== "off"}>
-              <IconButton
-                testID="now-playing-lyrics"
-                icon="MicVocal"
-                size={18}
-                label={t("player.lyrics")}
-                active={panel() === "lyrics"}
-                onPress={() => togglePanel("lyrics")}
-              />
-            </If>
+            <IconButton
+              testID="now-playing-lyrics"
+              icon="MicVocal"
+              size={18}
+              label={t("player.lyrics")}
+              active={panel() === "lyrics"}
+              onPress={() => togglePanel("lyrics")}
+            />
             <IconButton
               testID="now-playing-queue"
               icon="ListMusic"
