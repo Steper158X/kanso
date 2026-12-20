@@ -378,6 +378,7 @@ export const de: PartialMessages = {
   "viz.opacity": "Deckkraft",
   "player.lyricsLoading": "Songtext wird geladen…",
   "player.lyricsEmpty": "Kein Songtext für diesen Song",
+  "player.lyricsOff": "Songtexte sind in den Einstellungen ausgeschaltet",
 
   "settings.title": "Einstellungen",
   "settings.appearance": "Darstellung",
@@ -573,11 +574,9 @@ export const de: PartialMessages = {
   "settings.lyricsDesc": "Wie Songtexte im Player angezeigt werden",
   "settings.lyricsSources": "Songtext-Quellen",
   "settings.lrclibLyrics": "Songtexte von LRCLIB",
-  "settings.lrclibLyricsHint":
-    "Sucht Songtexte in LRCLIB, einer freien Songtext-Datenbank, wenn dein Server keine oder keine wortgenauen hat. Manche Songs leuchten dann Wort für Wort auf. Sendet Titel, Interpret und Album an lrclib.net.",
+  "settings.lrclibLyricsHint": "Freie Community-Songtext-Datenbank auf lrclib.net.",
   "settings.neteaseLyrics": "Songtexte von NetEase Cloud Music",
-  "settings.neteaseLyricsHint":
-    "Hat auch LRCLIB keine Wortzeiten, wird NetEase Cloud Music gefragt, das sie für viel mehr Songs hat, vor allem chinesische, japanische und koreanische. Die API ist inoffiziell und kann jederzeit ausfallen. Sendet Titel und Interpret an music.163.com in China.",
+  "settings.neteaseLyricsHint": "Inoffizielle API von NetEase Cloud Music auf music.163.com.",
   "settings.phoneticLyrics": "Phonetische Songtexte",
   "settings.phoneticLyricsHint":
     "Zeigt die Aussprache japanischer, koreanischer und chinesischer Zeilen in einer kleinen zweiten Zeile. Nutzt Lesungen aus der Songtextdatei, wenn vorhanden.",
@@ -587,6 +586,11 @@ export const de: PartialMessages = {
   "settings.lyricsBlur.off": "Aus",
   "settings.lyricsBlur.soft": "Leicht",
   "settings.lyricsBlur.strong": "Stark",
+  "settings.lyricsMode": "Songtext-Anzeige",
+  "settings.lyricsModeHint": "Kein Songtext, die ganze Zeile oder jedes Wort, wenn es gesungen wird.",
+  "settings.lyricsMode.off": "Aus",
+  "settings.lyricsMode.line": "Zeile",
+  "settings.lyricsMode.karaoke": "Karaoke, Wort für Wort",
   "settings.sideLyrics": "Songtext neben der Warteschlange",
   "settings.sideLyricsHint":
     "Zeigt den Songtext des aktuellen Songs rechts. Er nutzt die volle Höhe oder die obere Hälfte, wenn die Warteschlange geöffnet ist.",

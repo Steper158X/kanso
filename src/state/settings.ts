@@ -54,6 +54,11 @@ export const glassSupported = () => platform.os !== "linux";
  * under the pointer, or filling the left side.
  */
 export type NowPlayingStyle = "classic" | "tilt" | "cover";
+/**
+ * How lyrics show: not at all, the sung line lit as a whole, or karaoke, lighting each word as it
+ * is sung (with the source's word timings, or timings guessed from the line's).
+ */
+export type LyricsMode = "off" | "line" | "karaoke";
 /** Blur of synced lyric lines around the one being sung. */
 export type LyricsBlur = "off" | "soft" | "strong";
 /** How the albums page loads more: numbered pages, or appending on scroll. */
@@ -66,6 +71,7 @@ export type DownloadLayout = "artist-album" | "album" | "flat";
 /** Blur of the furthest lyric lines, in px. */
 export const LYRICS_BLUR_MAX: Record<LyricsBlur, number> = { off: 0, soft: 3, strong: 6 };
 
+export const DEFAULT_LYRICS_MODE: LyricsMode = "karaoke";
 export const DEFAULT_GLASS_BRIGHTNESS = 30;
 export const DEFAULT_GLASS_BRIGHTNESS_LIGHT = 70;
 export const DEFAULT_GLASS_BLUR = 45;
@@ -181,6 +187,7 @@ export const lrclibLyrics = setting("lrclibLyrics", false, optIn);
 export const neteaseLyrics = setting("neteaseLyrics", false, optIn);
 /** Show a small reading line (romaji, pinyin, …) under each lyric line. */
 export const phoneticLyrics = setting("phoneticLyrics", false, optIn);
+export const lyricsMode = setting<LyricsMode>("lyricsMode", DEFAULT_LYRICS_MODE, oneOf(["off", "line", "karaoke"] as const));
 export const lyricsBlur = setting<LyricsBlur>("lyricsBlur", "soft", oneOf(["off", "soft", "strong"] as const));
 /** Blur more the further a line is from the sung one, instead of evenly. */
 export const lyricsBlurSmooth = setting("lyricsBlurSmooth", true, optOut);

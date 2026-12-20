@@ -375,6 +375,7 @@ export const zh: PartialMessages = {
   "viz.opacity": "不透明度",
   "player.lyricsLoading": "正在加载歌词…",
   "player.lyricsEmpty": "这首歌没有歌词",
+  "player.lyricsOff": "歌词已在设置中关闭",
 
   "settings.title": "设置",
   "settings.appearance": "外观",
@@ -565,11 +566,9 @@ export const zh: PartialMessages = {
   "settings.lyricsDesc": "播放器中歌词的显示方式",
   "settings.lyricsSources": "歌词来源",
   "settings.lrclibLyrics": "LRCLIB 歌词",
-  "settings.lrclibLyricsHint":
-    "当服务器没有歌词或歌词没有逐字时间时，从免费歌词库 LRCLIB 查找。部分歌曲会逐字高亮。会把歌曲名、艺术家和专辑发送到 lrclib.net。",
+  "settings.lrclibLyricsHint": "免费的社区歌词库，来自 lrclib.net。",
   "settings.neteaseLyrics": "网易云音乐歌词",
-  "settings.neteaseLyricsHint":
-    "如果 LRCLIB 也没有逐字时间，再从网易云音乐查找，它有更多歌曲的逐字歌词，尤其是中文、日文和韩文歌曲。这是非官方接口，随时可能失效。会把歌曲名和艺术家发送到 music.163.com。",
+  "settings.neteaseLyricsHint": "网易云音乐的非官方接口，来自 music.163.com。",
   "settings.phoneticLyrics": "注音歌词",
   "settings.phoneticLyricsHint":
     "在下方以小字显示日语、韩语和中文歌词的读音。若歌词文件中带有读音，则优先使用。",
@@ -579,6 +578,11 @@ export const zh: PartialMessages = {
   "settings.lyricsBlur.off": "关闭",
   "settings.lyricsBlur.soft": "轻微",
   "settings.lyricsBlur.strong": "强烈",
+  "settings.lyricsMode": "歌词显示",
+  "settings.lyricsModeHint": "不显示歌词、整行高亮，或随演唱逐字高亮。",
+  "settings.lyricsMode.off": "关闭",
+  "settings.lyricsMode.line": "逐行",
+  "settings.lyricsMode.karaoke": "卡拉 OK，逐字",
   "settings.sideLyrics": "在队列旁显示歌词",
   "settings.sideLyricsHint":
     "在右侧显示当前歌曲的歌词。占满整个高度，打开队列时占上半部分。",

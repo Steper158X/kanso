@@ -378,6 +378,7 @@ export const pt: PartialMessages = {
   "viz.opacity": "Opacidade",
   "player.lyricsLoading": "Carregando letra…",
   "player.lyricsEmpty": "Sem letra para esta música",
+  "player.lyricsOff": "A letra está desativada nas Configurações",
 
   "settings.title": "Configurações",
   "settings.appearance": "Aparência",
@@ -573,11 +574,9 @@ export const pt: PartialMessages = {
   "settings.lyricsDesc": "Como as letras são exibidas no player",
   "settings.lyricsSources": "Fontes de letras",
   "settings.lrclibLyrics": "Letras do LRCLIB",
-  "settings.lrclibLyricsHint":
-    "Busca letras no LRCLIB, um banco de letras gratuito, quando seu servidor não tem ou não tem sincronia palavra por palavra. Algumas músicas acendem palavra por palavra. Envia o título, o artista e o álbum para lrclib.net.",
+  "settings.lrclibLyricsHint": "Banco de letras gratuito e comunitário em lrclib.net.",
   "settings.neteaseLyrics": "Letras do NetEase Cloud Music",
-  "settings.neteaseLyricsHint":
-    "Se o LRCLIB também não tiver tempos por palavra, tenta o NetEase Cloud Music, que os tem para muito mais músicas, principalmente chinesas, japonesas e coreanas. É uma API não oficial e pode parar de funcionar. Envia o título e o artista para music.163.com, na China.",
+  "settings.neteaseLyricsHint": "API não oficial do NetEase Cloud Music em music.163.com.",
   "settings.phoneticLyrics": "Letras fonéticas",
   "settings.phoneticLyricsHint":
     "Mostra como ler linhas em japonês, coreano e chinês em uma segunda linha menor. Usa as leituras do arquivo de letra quando disponíveis.",
@@ -587,6 +586,11 @@ export const pt: PartialMessages = {
   "settings.lyricsBlur.off": "Desligado",
   "settings.lyricsBlur.soft": "Suave",
   "settings.lyricsBlur.strong": "Forte",
+  "settings.lyricsMode": "Exibição da letra",
+  "settings.lyricsModeHint": "Sem letra, a linha inteira ou cada palavra ao ser cantada.",
+  "settings.lyricsMode.off": "Desativada",
+  "settings.lyricsMode.line": "Linha",
+  "settings.lyricsMode.karaoke": "Karaokê, palavra por palavra",
   "settings.sideLyrics": "Letra ao lado da fila",
   "settings.sideLyricsHint":
     "Mantém a letra da música atual à direita. Ocupa toda a altura, ou a metade superior quando a fila está aberta.",
