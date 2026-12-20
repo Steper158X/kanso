@@ -978,8 +978,9 @@ const artistPage = {
 
 async function openArtistFromSearch(app: Awaited<ReturnType<typeof connect>>) {
   await app.press("id:tab-search");
-  await app.type("id:search-input", "kanso");
-  await app.waitFor("id:artist-ar1");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-artists");
   await app.press("id:artist-ar1");
   await app.waitFor("id:artist-star");
 }
