@@ -474,6 +474,9 @@ export const fr: PartialMessages = {
   "settings.scrobble": "Scrobbler les écoutes",
   "settings.scrobbleHint":
     "Renvoie les écoutes à Navidrome pour garder vos compteurs synchronisés.",
+  "settings.queueSync": "Synchroniser la file d’attente",
+  "settings.queueSyncHint":
+    "Enregistre la file et la position sur le serveur pour reprendre sur un autre appareil.",
   "settings.discordPresence": "Discord Rich Presence",
   "settings.discordPresenceHint":
     "Affiche le titre que vous écoutez sur votre profil Discord. Nécessite l’application Discord pour ordinateur.",
@@ -664,6 +667,7 @@ export const fr: PartialMessages = {
     "Touchez le cœur d’un titre et il apparaîtra ici.",
 
   "toast.connected": "Connecté à {name}",
+  "queueSync.continued": "Repris depuis {device}",
   "toast.saved": "Enregistré",
   "toast.deleted": "Supprimé",
   "toast.testSuccess": "La connexion fonctionne",

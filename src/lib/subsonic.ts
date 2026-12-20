@@ -1,3 +1,4 @@
+import { platform } from "nsh";
 import { splitWords } from "./lrc";
 import { md5 } from "./md5";
 import { isLatinText, needsReading } from "./phonetic";
@@ -16,7 +17,33 @@ import type {
 } from "./types";
 
 export const API_VERSION = "1.16.1";
-export const CLIENT_NAME = "Kanso";
+const PLATFORM_NAMES: Record<string, string> = {
+  windows: "Windows",
+  linux: "Linux",
+  macos: "macOS",
+  android: "Android",
+  ios: "iOS",
+  web: "Web",
+};
+
+/**
+ * The `c` parameter of every request. Servers show it as the player name and
+ * as a saved queue's `changedBy`, so it names the platform too.
+ */
+export const CLIENT_NAME = `Kanso (${PLATFORM_NAMES[platform.os] ?? platform.os})`;
+
+/** A play queue saved on the server (`getPlayQueue` / `getPlayQueueByIndex`). */
+export interface ServerPlayQueue {
+  songs: Song[];
+  /** Index of the current song in `songs`. */
+  index: number;
+  /** Milliseconds into the current song. */
+  positionMs: number;
+  /** When it was saved, in ms since the epoch (0 when the server did not say). */
+  changed: number;
+  /** The client that saved it (`c` of its request). */
+  changedBy: string;
+}
 
 type ParamValue = string | number | boolean | null | undefined;
 /** Arrays become repeated query keys (`songId=1&songId=2`). */
@@ -319,6 +346,64 @@ export class SubsonicClient {
       openSubsonic:
         typeof body.openSubsonic === "boolean" ? body.openSubsonic : undefined,
     };
+  }
+
+  /** OpenSubsonic extensions the server advertises; empty for plain Subsonic. */
+  async getOpenSubsonicExtensions(): Promise<string[]> {
+    const body = await this.request("getOpenSubsonicExtensions", {}, 12000);
+    return toArray<any>(body.openSubsonicExtensions)
+      .map((extension) => String(extension?.name ?? ""))
+      .filter(Boolean);
+  }
+
+  // ------------------------------------------------------------ play queue
+  /**
+   * The saved play queue, or `null` when there is none. `byIndex` uses the
+   * OpenSubsonic `indexBasedQueue` call, which keeps the right copy of a song
+   * that is in the queue twice.
+   */
+  async getPlayQueue(byIndex = false): Promise<ServerPlayQueue | null> {
+    let body: Json;
+    try {
+      body = await this.request(byIndex ? "getPlayQueueByIndex" : "getPlayQueue");
+    } catch (error) {
+      // Some servers answer "not found" (70) when nothing was saved yet.
+      if (error instanceof SubsonicError && error.code === 70) return null;
+      throw error;
+    }
+    const raw = byIndex ? body.playQueueByIndex : body.playQueue;
+    const songs = toArray<Song>(raw?.entry).filter((song) => song && song.id);
+    if (!raw || !songs.length) return null;
+    let index = byIndex
+      ? Number(raw.currentIndex ?? 0)
+      : songs.findIndex((song) => song.id === String(raw.current ?? ""));
+    if (!Number.isInteger(index) || index < 0 || index >= songs.length) index = 0;
+    const changed = Date.parse(String(raw.changed ?? ""));
+    return {
+      songs,
+      index,
+      positionMs: Math.max(0, Number(raw.position) || 0),
+      changed: Number.isFinite(changed) ? changed : 0,
+      changedBy: String(raw.changedBy ?? ""),
+    };
+  }
+
+  /**
+   * Saves the play queue. An empty `songIds` would clear the server's queue,
+   * so it is refused here; nothing in Kanso means to do that.
+   */
+  async savePlayQueue(songIds: string[], index: number, positionMs: number, byIndex = false): Promise<void> {
+    if (!songIds.length) throw new Error("empty-queue");
+    const currentIndex = Math.min(Math.max(index, 0), songIds.length - 1);
+    const position = Math.max(0, Math.round(positionMs));
+    await this.request(
+      byIndex ? "savePlayQueueByIndex" : "savePlayQueue",
+      byIndex
+        ? { id: songIds, currentIndex, position }
+        : { id: songIds, current: songIds[currentIndex], position },
+      20000,
+      true,
+    );
   }
 
   // ---------------------------------------------------------------- browse

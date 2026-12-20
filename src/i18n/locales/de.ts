@@ -474,6 +474,9 @@ export const de: PartialMessages = {
   "settings.scrobble": "Wiedergaben scrobbeln",
   "settings.scrobbleHint":
     "Meldet Wiedergaben an Navidrome, damit deine Zähler synchron bleiben.",
+  "settings.queueSync": "Warteschlange synchronisieren",
+  "settings.queueSyncHint":
+    "Speichert Warteschlange und Position auf dem Server, damit du auf einem anderen Gerät weiterhören kannst.",
   "settings.discordPresence": "Discord Rich Presence",
   "settings.discordPresenceHint":
     "Zeigt den gerade gehörten Song in deinem Discord-Profil. Erfordert die Discord-Desktop-App.",
@@ -664,6 +667,7 @@ export const de: PartialMessages = {
     "Tippe auf das Herz bei einem Song, dann erscheint er hier.",
 
   "toast.connected": "Verbunden mit {name}",
+  "queueSync.continued": "Fortgesetzt von {device}",
   "toast.saved": "Gespeichert",
   "toast.deleted": "Gelöscht",
   "toast.testSuccess": "Verbindung funktioniert",

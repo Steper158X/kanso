@@ -144,6 +144,8 @@ export const theme = setting<Theme>("theme", "dark", oneOf(["dark", "light", "sy
   setColorScheme(value),
 );
 export const scrobble = setting("scrobble", true, optOut);
+/** Save the play queue on the server and continue one saved by another device. */
+export const queueSync = setting("queueSync", true, optOut);
 /** Show the song playing on the user's Discord profile (desktop only). */
 export const discordPresence = setting("discordPresence", false, optIn);
 /** Look up a public album cover for Discord. Sends the artist and album out, so opt-in. */

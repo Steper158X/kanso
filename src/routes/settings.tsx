@@ -45,6 +45,7 @@ import {
   lyricsBlurSmooth,
   sideLyrics,
   scrobble,
+  queueSync,
   discordCover,
   discordPresence,
   autoUpdate,
@@ -592,6 +593,14 @@ function PlaybackGroup() {
     <Group title={t("settings.playback")}>
       <Row label={t("settings.scrobble")} hint={t("settings.scrobbleHint")}>
         <Toggle checked={scrobble()} accessibilityLabel={t("settings.scrobble")} onChange={(checked) => scrobble.set(checked)} />
+      </Row>
+      <Row label={t("settings.queueSync")} hint={t("settings.queueSyncHint")}>
+        <Toggle
+          testID="settings-queue-sync"
+          checked={queueSync()}
+          accessibilityLabel={t("settings.queueSync")}
+          onChange={(checked) => queueSync.set(checked)}
+        />
       </Row>
       <If when={DiscordPresence.supported()}>
         <Row label={t("settings.discordPresence")} hint={t("settings.discordPresenceHint")}>

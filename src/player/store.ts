@@ -531,6 +531,32 @@ export function createPlayer(options: PlayerOptions = {}) {
     });
   }
 
+  /**
+   * Replaces the queue without playing it, ready at `position` seconds: a
+   * queue continued from another device. Leaves a playing song alone.
+   */
+  function loadQueue(songs: Song[], index: number, position: number, sourceName: string | null = null): boolean {
+    const list = songs.filter(Boolean);
+    if (!list.length || state().playing) return false;
+    const safeIndex = Math.min(Math.max(index, 0), list.length - 1);
+    restored = true;
+    pendingRestore = null;
+    releaseEngine();
+    loadedUrl.set(null);
+    stopRadio();
+    patch({
+      queue: [...list],
+      index: safeIndex,
+      playing: false,
+      loading: false,
+      position: Math.max(0, position),
+      duration: list[safeIndex]?.duration ?? 0,
+      sourceName,
+      error: null,
+    });
+    return true;
+  }
+
   function clearQueue() {
     resetQueue();
     toast(t("toast.queueCleared"));
@@ -844,6 +870,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     removeAt,
     jumpTo,
     clearQueue,
+    loadQueue,
     isCurrent: (songId: string) => current()?.id === songId,
     /** Works for songs and albums: anything with an id and `starred`. */
     isStarred,

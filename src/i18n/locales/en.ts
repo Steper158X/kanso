@@ -482,6 +482,9 @@ export const en = {
   "settings.scrobble": "Scrobble plays",
   "settings.scrobbleHint":
     "Report listens back to Navidrome so your play counts stay in sync.",
+  "settings.queueSync": "Sync play queue",
+  "settings.queueSyncHint":
+    "Save your queue and position to the server, so you can continue on another device.",
   "settings.discordPresence": "Discord Rich Presence",
   "settings.discordPresenceHint":
     "Show the song you are listening to on your Discord profile. Requires the Discord desktop app.",
@@ -668,6 +671,7 @@ export const en = {
     "Tap the heart on any song and it will show up here.",
 
   "toast.connected": "Connected to {name}",
+  "queueSync.continued": "Continued from {device}",
   "toast.saved": "Saved",
   "toast.deleted": "Deleted",
   "toast.testSuccess": "Connection works",

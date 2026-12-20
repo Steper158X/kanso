@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "nsh/test";
 import { md5 } from "./md5";
 import {
+  CLIENT_NAME,
   normalizeServerUrl,
   SubsonicClient,
   SubsonicError,
@@ -38,7 +39,9 @@ test("signs URLs with a salted token", () => {
   const salt = url.searchParams.get("s") ?? "";
   expect(url.searchParams.get("t")).toBe(md5("pw" + salt));
   expect(url.searchParams.get("u")).toBe("me");
-  expect(url.searchParams.get("c")).toBe("Kanso");
+  expect(url.searchParams.get("c")).toBe(CLIENT_NAME);
+  // Saved queues show it as `changedBy`, so it names the platform.
+  expect(CLIENT_NAME.startsWith("Kanso (")).toBe(true);
   expect(url.searchParams.get("maxBitRate")).toBe("320");
   expect(url.searchParams.get("format")).toBe(null);
 });
