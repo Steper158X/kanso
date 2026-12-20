@@ -469,6 +469,9 @@ export const zh: PartialMessages = {
   "settings.audioDeviceRefresh": "刷新设备",
   "settings.scrobble": "记录播放",
   "settings.scrobbleHint": "将收听记录回传给 Navidrome，保持播放次数同步。",
+  "settings.queueSync": "同步播放队列",
+  "settings.queueSyncHint":
+    "将播放队列和进度保存到服务器，以便在其他设备上继续播放。",
   "settings.discordPresence": "Discord 动态状态",
   "settings.discordPresenceHint":
     "在你的 Discord 个人资料上显示正在收听的歌曲。需要 Discord 桌面版。",
@@ -651,6 +654,7 @@ export const zh: PartialMessages = {
   "profile.emptyFavoritesHint": "点击任意歌曲上的爱心，它就会出现在这里。",
 
   "toast.connected": "已连接到 {name}",
+  "queueSync.continued": "已从 {device} 继续",
   "toast.saved": "已保存",
   "toast.deleted": "已删除",
   "toast.testSuccess": "连接正常",

@@ -474,6 +474,9 @@ export const pt: PartialMessages = {
   "settings.scrobble": "Registrar reproduções",
   "settings.scrobbleHint":
     "Envia as reproduções ao Navidrome para manter as contagens sincronizadas.",
+  "settings.queueSync": "Sincronizar fila",
+  "settings.queueSyncHint":
+    "Salva a fila e a posição no servidor para continuar em outro dispositivo.",
   "settings.discordPresence": "Discord Rich Presence",
   "settings.discordPresenceHint":
     "Mostra a música que você está ouvindo no seu perfil do Discord. Requer o aplicativo de desktop do Discord.",
@@ -664,6 +667,7 @@ export const pt: PartialMessages = {
     "Toque no coração de qualquer música e ela aparecerá aqui.",
 
   "toast.connected": "Conectado a {name}",
+  "queueSync.continued": "Continuado de {device}",
   "toast.saved": "Salvo",
   "toast.deleted": "Excluído",
   "toast.testSuccess": "A conexão funciona",

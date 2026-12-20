@@ -3,7 +3,7 @@ import { wideLayout } from "./lib/layout";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
 import { pageInsetClass, PageTitle, type OwnTitle } from "./components/common";
-import { currentWindow } from "nsh/desktop";
+import { Application, currentWindow } from "nsh/desktop";
 import { Icon, type IconName } from "./components/icon";
 import { KansoMark } from "./components/kanso-mark";
 import { LyricsView, NowPlaying, NowPlayingPane, QueueView } from "./components/now-playing";
@@ -28,6 +28,7 @@ import { useNav, type Route } from "./navigation";
 import { connectDiscordPresence } from "./player/discord-presence";
 import { connectMediaControls } from "./player/media-session";
 import { usePlayer } from "./player/store";
+import { createQueueSync } from "./player/queue-sync";
 import { AlbumGlow, AlbumPage, type ReportGlowCover } from "./routes/album";
 import { AlbumsPage } from "./routes/albums";
 import { ArtistPage } from "./routes/artist";
@@ -67,6 +68,10 @@ function boot() {
     await useDownloads().init();
     await useCoverCache().init();
     await usePlayer().init();
+    const queueSync = createQueueSync({ player: usePlayer(), servers: useServers() });
+    await queueSync.start();
+    // Save the queue before the app goes, so another device continues from here.
+    Application.on("quit", () => queueSync.flush());
     connectMediaControls(usePlayer());
     connectDiscordPresence(usePlayer());
     // Space plays and pauses instead of scrolling the page; typing in a search

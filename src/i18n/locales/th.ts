@@ -480,6 +480,9 @@ export const th: Record<MessageKey, string> = {
   "settings.scrobble": "บันทึกประวัติการฟัง",
   "settings.scrobbleHint":
     "ส่งข้อมูลการเล่นกลับไปยัง Navidrome เพื่อให้ยอดเล่นซิงก์กัน",
+  "settings.queueSync": "ซิงก์คิวเพลง",
+  "settings.queueSyncHint":
+    "บันทึกคิวและตำแหน่งที่ฟังไว้บนเซิร์ฟเวอร์ เพื่อฟังต่อบนอุปกรณ์อื่นได้",
   "settings.discordPresence": "สถานะ Discord (Rich Presence)",
   "settings.discordPresenceHint":
     "แสดงเพลงที่กำลังฟังอยู่บนโปรไฟล์ Discord ต้องเปิดแอป Discord บนเครื่องไว้",
@@ -665,6 +668,7 @@ export const th: Record<MessageKey, string> = {
     "กดหัวใจบนเพลงใดก็ได้ แล้วเพลงนั้นจะแสดงที่นี่",
 
   "toast.connected": "เชื่อมต่อกับ {name} แล้ว",
+  "queueSync.continued": "ฟังต่อจาก {device}",
   "toast.saved": "บันทึกแล้ว",
   "toast.deleted": "ลบแล้ว",
   "toast.testSuccess": "เชื่อมต่อได้สำเร็จ",
