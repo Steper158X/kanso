@@ -177,6 +177,10 @@ export const th: Record<MessageKey, string> = {
   "albums.sort.frequent": "เล่นบ่อยที่สุด",
   "albums.empty": "ไม่พบอัลบั้ม",
 
+  "artists.about": "เกี่ยวกับ",
+  "artists.similar": "ศิลปินที่คล้ายกัน",
+  "artists.showMore": "แสดงเพิ่มเติม",
+  "artists.showLess": "แสดงน้อยลง",
   "artists.title": "ศิลปิน",
   "artists.empty": "ไม่พบศิลปิน",
   "artists.albums": "อัลบั้ม",

@@ -1,19 +1,61 @@
-import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { openUrl, resource, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button } from "../components/button";
-import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section } from "../components/common";
+import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section, Shelf } from "../components/common";
 import { Cover } from "../components/cover";
 import { Icon } from "../components/icon";
 import { floatingScrollInset } from "../components/player-bar";
 import { TrackRow } from "../components/track-row";
 import { t } from "../i18n";
+import { loadArtistInfo, type Biography } from "../lib/artist-info";
 import { pageBgClass } from "../lib/glass";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
 import { CoverViewer } from "./album";
+import { ArtistCard } from "./artists";
 
 /** Album tiles are at least this wide, with this much space between them. */
 const TILE_MIN = 150;
 const TILE_GAP = 8;
+/** A biography longer than this, or of more paragraphs, opens with its first lines and "Show more". */
+const BIO_PREVIEW_CHARS = 320;
+const BIO_PREVIEW_LINES = 4;
+
+/** The artist's biography as plain text (never HTML), with its source link. */
+function ArtistBiography(props: { biography: Biography }) {
+  const expanded = signal(false);
+  const long = () =>
+    props.biography.text.length > BIO_PREVIEW_CHARS || props.biography.text.split("\n").length > BIO_PREVIEW_LINES;
+  return (
+    <Section title={t("artists.about")}>
+      <View testID="artist-bio" class={`items-start gap-2 ${pageInsetClass()}`}>
+        <Text
+          testID="artist-bio-text"
+          class={`text-sm leading-6 text-foreground ${long() && !expanded() ? "line-clamp-4" : ""}`}
+        >
+          {props.biography.text}
+        </Text>
+        <View class="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+          <If when={long()}>
+            <Button testID="artist-bio-toggle" class="py-1" onPress={() => expanded.set(!expanded())}>
+              <Text class="text-sm font-medium text-primary">{expanded() ? t("artists.showLess") : t("artists.showMore")}</Text>
+            </Button>
+          </If>
+          <If when={props.biography.link}>
+            <Button
+              testID="artist-bio-link"
+              accessibilityLabel={props.biography.link!.label}
+              class="flex-row items-center gap-1 py-1"
+              onPress={() => void openUrl(props.biography.link!.url)}
+            >
+              <Text class="text-sm text-muted-foreground">{props.biography.link!.label}</Text>
+              <Icon name="ExternalLink" size={12} color="muted-foreground" />
+            </Button>
+          </If>
+        </View>
+      </View>
+    </Section>
+  );
+}
 
 export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
   const servers = useServers();
@@ -28,6 +70,11 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
   );
   const songs = () => topSongs() ?? [];
   const viewing = signal(false);
+  /** Biography and similar artists: asked for once the page itself has loaded, so it never waits on them. */
+  const info = resource(
+    () => (data() ? servers.client() : undefined),
+    (client) => loadArtistInfo(client, props.id),
+  );
 
   /** The album grid's width, for as many columns as fit tiles about 150px wide (at least two). */
   const gridWidth = signal(0);
@@ -116,6 +163,22 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
                   </If>
                 </View>
               </View>
+            </Section>
+          </If>
+          <If when={info()?.biography}>
+            <ArtistBiography biography={info()!.biography!} />
+          </If>
+          <If when={(info()?.similarArtists.length ?? 0) > 0}>
+            <Section title={t("artists.similar")}>
+              <Shelf testID="similar-artists">
+                <Each of={info()!.similarArtists}>
+                  {(artist) => (
+                    <View class="w-32">
+                      <ArtistCard artist={artist()} />
+                    </View>
+                  )}
+                </Each>
+              </Shelf>
             </Section>
           </If>
         </If>

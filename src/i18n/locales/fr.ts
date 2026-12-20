@@ -178,6 +178,10 @@ export const fr: PartialMessages = {
   "albums.sort.frequent": "Les plus écoutés",
   "albums.empty": "Aucun album trouvé",
 
+  "artists.about": "À propos",
+  "artists.similar": "Artistes similaires",
+  "artists.showMore": "Afficher plus",
+  "artists.showLess": "Afficher moins",
   "artists.title": "Artistes",
   "artists.empty": "Aucun artiste trouvé",
   "artists.albums": "Albums",

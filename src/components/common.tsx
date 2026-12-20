@@ -231,6 +231,15 @@ const pointerDesktop = platform.os === "windows" || platform.os === "macos" || p
 
 /** Albums side by side, scrolling sideways (the home page's rows). */
 export function AlbumShelf(props: { albums: Album[]; testPrefix?: string }) {
+  return (
+    <Shelf>
+      <Each of={props.albums}>{(album) => <AlbumTile album={album()} testPrefix={props.testPrefix} />}</Each>
+    </Shelf>
+  );
+}
+
+/** A sideways row of cards: dragged, flicked or Shift-scrolled, with arrows at its ends on desktop. */
+export function Shelf(props: { children: JSX.Element; testID?: string }) {
   let scroller: ScrollRef | undefined;
   const scroll = signal({ x: 0, max: 0, width: 0 });
   const hovered = signal(false);
@@ -249,6 +258,7 @@ export function AlbumShelf(props: { albums: Album[]; testPrefix?: string }) {
 
   return (
     <View
+      testID={props.testID}
       class="relative"
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
@@ -295,7 +305,7 @@ export function AlbumShelf(props: { albums: Album[]; testPrefix?: string }) {
           if (!scroll().width) scroll.set({ ...scroll(), width: bounds.size.width });
         }}
       >
-        <Each of={props.albums}>{(album) => <AlbumTile album={album()} testPrefix={props.testPrefix} />}</Each>
+        {props.children}
       </Scroll>
       {/* Desktop: arrows at the ends while the pointer is over the shelf, when there is more that way. */}
       <If when={pointerDesktop && pageWide()}>
