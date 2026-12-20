@@ -97,6 +97,64 @@ test("clearing search returns to the empty prompt", async () => {
   expect(app.requests().filter(({ url }) => url.includes("/rest/search3")).length).toBe(1);
 });
 
+test("artist pictures are cornered like album covers, not round", async () => {
+  const app = await connect("windows", {}, {
+    "GET https://music.test/rest/getArtist?*": ok({ artist: { id: "ar1", name: "Kanso Band", album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] } }),
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+    "GET https://music.test/rest/getAlbum?*": ok({ album: { id: "al1", name: "Blue Album", artist: "Kanso Band", song: [song] } }),
+    "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
+  });
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-albums");
+  await app.waitFor("id:album-al1-cover");
+  const albumRow = app.viewStyle("id:album-al1-cover")!.cornerRadii;
+  await app.press("id:search-tab-artists");
+  await app.waitFor("id:artist-ar1-cover");
+  const artistRow = app.viewStyle("id:artist-ar1-cover")!.cornerRadii;
+  expect(artistRow).toEqual(albumRow);
+  expect(artistRow![0]).toBeLessThan(app.layout("id:artist-ar1-cover")!.width / 2);
+
+  await app.press("id:artist-ar1");
+  await app.waitFor("id:artist-header-cover");
+  const artistHeader = app.viewStyle("id:artist-header-cover")!.cornerRadii;
+  expect(artistHeader![0]).toBeLessThan(app.layout("id:artist-header-cover")!.width / 2);
+  await app.press("id:album-al1");
+  await app.waitFor("id:album-header-cover");
+  expect(artistHeader).toEqual(app.viewStyle("id:album-header-cover")!.cornerRadii);
+});
+
+test("the artist picture opens large like an album cover, and only when there is one", async () => {
+  const artist = { id: "ar1", name: "Kanso Band", album: [{ id: "al1", name: "Blue Album", artist: "Kanso Band" }] };
+  const routes = {
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+    "GET https://music.test/rest/getOpenSubsonicExtensions*": ok(),
+  };
+  const openArtistPage = async (extra: object) => {
+    const app = await connect("windows", {}, { ...routes, ...extra });
+    await app.press("id:tab-search");
+    await app.type("id:search-input", "first");
+    await app.waitFor("id:song-s1");
+    await app.press("id:search-tab-artists");
+    await app.press("id:artist-ar1");
+    await app.waitFor("id:artist-cover");
+    return app;
+  };
+
+  const app = await openArtistPage({ "GET https://music.test/rest/getArtist?*": ok({ artist: { ...artist, coverArt: "ar-ar1" } }) });
+  await app.press("id:artist-cover");
+  await app.waitFor("id:cover-viewer");
+  const large = app.layout("id:cover-viewer >> label:Kanso Band")!;
+  expect(large.width).toBeGreaterThan(app.layout("id:artist-header-cover")!.width * 2);
+  await app.keyboard.press("Escape");
+  await app.waitUntil(() => !app.shows("id:cover-viewer"));
+
+  const bare = await openArtistPage({ "GET https://music.test/rest/getArtist?*": ok({ artist }) });
+  await expect(bare.press("id:artist-cover")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(bare.shows("id:cover-viewer")).toBe(false);
+});
+
 test("All search results use two columns only when there is enough room", async () => {
   const app = await connect("windows", { width: 1280, height: 800 });
   await app.press("id:side-search");

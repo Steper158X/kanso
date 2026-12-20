@@ -8,7 +8,7 @@ import type { Artist } from "../lib/types";
 import { openArtist } from "../navigation";
 import { useServers } from "../state/servers";
 
-/** An artist as a round portrait with the name and album count under it. */
+/** An artist as a square portrait, cornered like an album cover, with the name and album count under it. */
 function ArtistCard(props: { artist: Artist }) {
   const hovered = signal(false);
   return (
@@ -22,7 +22,7 @@ function ArtistCard(props: { artist: Artist }) {
       onPress={() => openArtist(props.artist.id, props.artist.name)}
     >
       <View
-        class="aspect-square w-full max-w-36 rounded-full"
+        class="aspect-square w-full max-w-36 rounded-(--radius)"
         style={{
           transform: [{ scale: hovered() ? 1.04 : 1 }],
           boxShadow: [{ x: 0, y: hovered() ? 12 : 6, blur: hovered() ? 28 : 16, spread: -8, color: "oklch(0 0 0 / 50%)" }],
@@ -31,7 +31,7 @@ function ArtistCard(props: { artist: Artist }) {
           transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
-        <Cover id={props.artist.coverArt} size={300} class="size-full rounded-full" />
+        <Cover id={props.artist.coverArt} size={300} class="size-full" testID={`artist-${props.artist.id}-cover`} />
       </View>
       <View class="w-full items-center gap-0.5">
         <Text class="line-clamp-1 text-center text-sm font-semibold text-foreground">{props.artist.name}</Text>

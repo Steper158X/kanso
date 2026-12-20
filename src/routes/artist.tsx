@@ -1,4 +1,5 @@
 import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { Button } from "../components/button";
 import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section } from "../components/common";
 import { Cover } from "../components/cover";
 import { Icon } from "../components/icon";
@@ -8,6 +9,7 @@ import { t } from "../i18n";
 import { pageBgClass } from "../lib/glass";
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
+import { CoverViewer } from "./album";
 
 /** Album tiles are at least this wide, with this much space between them. */
 const TILE_MIN = 150;
@@ -25,6 +27,7 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
     (name) => servers.client()!.getTopSongs(name, 10),
   );
   const songs = () => topSongs() ?? [];
+  const viewing = signal(false);
 
   /** The album grid's width, for as many columns as fit tiles about 150px wide (at least two). */
   const gridWidth = signal(0);
@@ -43,10 +46,25 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
         <If when={data()} else={<Loading />}>
           {/* Header: the artist's picture beside its name, as on an album page. */}
           <View class={`flex-row items-center gap-5 pt-4 pb-2 ${pageInsetClass()}`}>
-            <Cover
-              id={data()!.artist.coverArt}
-              size={400}
-              class={`${pageWide() ? "size-32" : "size-24"} rounded-full`}
+            <Button
+              testID="artist-cover"
+              accessibilityLabel={data()!.artist.name}
+              class="shrink-0 rounded-xl hover:opacity-90 active:scale-[0.98]"
+              disabled={!data()!.artist.coverArt}
+              onPress={() => viewing.set(true)}
+            >
+              <Cover
+                id={data()!.artist.coverArt}
+                size={400}
+                class={`${pageWide() ? "size-32" : "size-24"} rounded-xl`}
+                testID="artist-header-cover"
+              />
+            </Button>
+            <CoverViewer
+              open={viewing()}
+              coverArt={data()!.artist.coverArt}
+              title={data()!.artist.name}
+              onClose={() => viewing.set(false)}
             />
             <View class="flex-1 gap-1">
               <View class="flex-row items-center gap-1.5">

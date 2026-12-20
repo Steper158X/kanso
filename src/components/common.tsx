@@ -79,7 +79,7 @@ export function AlbumRow(props: { album: Album; subtitle?: string }) {
       class="flex-row items-center gap-3 rounded-(--radius) p-2 active:bg-muted"
       onPress={() => openAlbum(props.album.id, props.album.name)}
     >
-      <Cover id={props.album.coverArt} size={120} class="size-14" />
+      <Cover id={props.album.coverArt} size={120} class="size-14" testID={`album-${props.album.id}-cover`} />
       <View class="flex-1">
         <Text class="line-clamp-1 font-medium text-foreground">{props.album.name}</Text>
         <Text class="line-clamp-1 text-sm text-muted-foreground">
@@ -334,7 +334,7 @@ export function ArtistRow(props: { artist: Artist }) {
       class="flex-row items-center gap-3 rounded-(--radius) p-2 active:bg-muted"
       onPress={() => openArtist(props.artist.id, props.artist.name)}
     >
-      <Cover id={props.artist.coverArt} size={120} class="size-12 rounded-full" />
+      <Cover id={props.artist.coverArt} size={120} class="size-12" testID={`artist-${props.artist.id}-cover`} />
       <View class="flex-1">
         <Text class="line-clamp-1 font-medium text-foreground">{props.artist.name}</Text>
         <If when={props.artist.albumCount !== undefined}>

@@ -229,7 +229,12 @@ function AlbumHeader(props: { album?: Album; songs: Song[]; discs: number }) {
         disabled={!album()?.coverArt}
         onPress={() => viewing.set(true)}
       >
-        <Cover id={album()?.coverArt} size={600} class={wide() ? "size-56 rounded-xl shadow-xl" : "size-52 rounded-xl"} />
+        <Cover
+          id={album()?.coverArt}
+          size={600}
+          class={wide() ? "size-56 rounded-xl shadow-xl" : "size-52 rounded-xl"}
+          testID="album-header-cover"
+        />
       </Button>
       <CoverViewer
         open={viewing()}
