@@ -135,3 +135,36 @@ test("word stamps a server leaves in synced lines become word timings", async ()
     words: [{ start: 1.5, text: "Hello " }, { start: 2.5, text: "world" }],
   });
 });
+
+test("lists internet radio stations and sends station changes", async () => {
+  const calls = stubFetch({
+    "subsonic-response": {
+      status: "ok",
+      internetRadioStations: {
+        internetRadioStation: [
+          { id: "1", name: "Jazz FM", streamUrl: "https://jazz.example/live", homePageUrl: "https://jazz.example" },
+          { id: 2, name: "", streamUrl: "http://plain.example/stream" },
+          { id: "3", name: "No stream" },
+        ],
+      },
+    },
+  });
+  const c = client();
+  const stations = await c.getInternetRadioStations();
+  expect(stations).toEqual([
+    { id: "1", name: "Jazz FM", streamUrl: "https://jazz.example/live", homePageUrl: "https://jazz.example" },
+    { id: "2", name: "http://plain.example/stream", streamUrl: "http://plain.example/stream" },
+  ]);
+
+  await c.createInternetRadioStation({ name: "New", streamUrl: "https://new.example/s", homePageUrl: "https://new.example" });
+  await c.updateInternetRadioStation("1", { name: "Jazz", streamUrl: "https://jazz.example/hq" });
+  await c.deleteInternetRadioStation("2");
+  const [create, update, remove] = calls.slice(1).map((call) => new URL(call.url));
+  expect(create.pathname).toBe("/nd/rest/createInternetRadioStation");
+  expect(create.searchParams.get("streamUrl")).toBe("https://new.example/s");
+  expect(create.searchParams.get("homepageUrl")).toBe("https://new.example");
+  expect(update.pathname).toBe("/nd/rest/updateInternetRadioStation");
+  expect(update.searchParams.get("id")).toBe("1");
+  expect(update.searchParams.get("homepageUrl")).toBe(null);
+  expect(remove.searchParams.get("id")).toBe("2");
+});

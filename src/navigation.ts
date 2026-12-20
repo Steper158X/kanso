@@ -15,6 +15,7 @@ export type Route =
   | { name: "favorites" }
   | { name: "genres" }
   | { name: "genre"; genre: string }
+  | { name: "radio" }
   | { name: "profile" }
   | { name: "downloads" };
 

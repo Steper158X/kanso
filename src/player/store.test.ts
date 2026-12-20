@@ -5,7 +5,7 @@ import type { Song } from "../lib/types";
 import { createServersStore } from "../state/servers";
 import type { AudioEngine } from "./engine";
 import { connectMediaControls } from "./media-session";
-import { createPlayer } from "./store";
+import { createPlayer, STATION_RETRY_DELAYS } from "./store";
 
 const endpoints: string[] = [];
 const radioSongs = (start: number, count: number) =>
@@ -330,5 +330,111 @@ test("progress ticks only wake readers of the position", async () => {
   expect(player.current()?.id).toBe("s1");
   expect(player.index()).toBe(1);
   expect(currentRuns).toBeGreaterThan(before.currentRuns);
+  player.dispose();
+});
+
+const station = { id: "st1", name: "Jazz FM", streamUrl: "https://jazz.example/live", homePageUrl: "https://jazz.example" };
+
+test("a station plays its own stream live, with the queue waiting behind it", async () => {
+  const { player } = await setup();
+  player.playNow(songs(3), 1);
+  FakeEngine.last().emit("progress", 50, 200);
+  endpoints.length = 0;
+
+  player.playStation(station);
+  await tick();
+  const engine = FakeEngine.last();
+  expect(engine.src).toBe("https://jazz.example/live");
+  expect(engine.playing).toBe(true);
+  expect(player.station()?.name).toBe("Jazz FM");
+  // Song features see no song: no lyrics, stars or scrobbles for a station.
+  expect(player.current()).toBe(null);
+  expect(player.state().queue.length).toBe(3);
+
+  engine.emit("load", Infinity);
+  engine.emit("progress", 400, 0);
+  expect(player.state().position).toBe(50);
+  expect(player.state().duration).toBe(200);
+  player.next();
+  player.previous();
+  player.seek(10);
+  expect(engine.seeks).toEqual([]);
+  expect(FakeEngine.last()).toBe(engine);
+  expect(endpoints.filter((endpoint) => endpoint.startsWith("scrobble"))).toEqual([]);
+
+  // Pausing and playing again joins the broadcast where it is now.
+  player.pause();
+  player.play();
+  expect(FakeEngine.last()).not.toBe(engine);
+  expect(FakeEngine.last().src).toBe("https://jazz.example/live");
+
+  // Stopping returns to the queue where it was, paused.
+  player.stop();
+  expect(player.station()).toBe(null);
+  expect(player.current()?.id).toBe("s1");
+  expect(player.state()).toMatchObject({ playing: false, position: 50 });
+  player.dispose();
+});
+
+test("playing a song leaves the station", async () => {
+  const { player } = await setup();
+  player.playStation(station);
+  player.playNow(songs(2));
+  expect(player.station()).toBe(null);
+  expect(new URL(FakeEngine.last().src).searchParams.get("id")).toBe("s0");
+  player.dispose();
+});
+
+test("a station that drops reconnects, then reports the failure once", async () => {
+  const delays = STATION_RETRY_DELAYS.splice(0, STATION_RETRY_DELAYS.length, 0, 0);
+  try {
+    const { player } = await setup();
+    player.playStation(station);
+    const first = FakeEngine.last();
+    first.emit("end");
+    expect(first.disposed).toBe(true);
+    expect(player.state()).toMatchObject({ playing: true, loading: true, error: null });
+    await tick();
+    expect(FakeEngine.all.length).toBe(2);
+    FakeEngine.last().emit("error", "network", "reset");
+    await tick();
+    expect(FakeEngine.all.length).toBe(3);
+    FakeEngine.last().emit("error", "network", "reset");
+    await tick();
+    expect(FakeEngine.all.length).toBe(3);
+    expect(player.state()).toMatchObject({ playing: false, loading: false });
+    expect(player.state().error).toBeTruthy();
+    expect(player.station()?.id).toBe("st1");
+
+    // Play tries again from the start.
+    player.play();
+    expect(FakeEngine.all.length).toBe(4);
+    expect(player.state().error).toBe(null);
+    player.dispose();
+  } finally {
+    STATION_RETRY_DELAYS.splice(0, STATION_RETRY_DELAYS.length, ...delays);
+  }
+});
+
+test("the saved queue never holds a station", async () => {
+  const { player } = await setup();
+  player.playNow(songs(2));
+  player.playStation(station);
+  player.dispose();
+  const saved = await readSetting<{ queue: Song[] } | null>("player", null);
+  expect(saved?.queue.map((song) => song.id)).toEqual(["s0", "s1"]);
+});
+
+test("a queue from another device goes behind a paused station", async () => {
+  const { player } = await setup();
+  player.playStation(station);
+  player.pause();
+  const engine = FakeEngine.last();
+  expect(player.loadQueue(songs(2), 1, 30)).toBe(true);
+  expect(player.station()?.id).toBe("st1");
+  expect(engine.disposed).toBe(false);
+  player.stopStation();
+  expect(player.current()?.id).toBe("s1");
+  expect(player.state().position).toBe(30);
   player.dispose();
 });

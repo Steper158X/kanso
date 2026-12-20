@@ -1,5 +1,6 @@
 import { effect, untracked } from "nsh";
 import { MediaControls } from "kanso-native";
+import { t } from "../i18n";
 import { useServers } from "../state/servers";
 import type { Player } from "./store";
 
@@ -22,7 +23,23 @@ export function connectMediaControls(player: Player, controls: Pick<typeof Media
   let lastDuration: number;
   let lastSeek: number;
 
+  let lastStation: ReturnType<Player["station"]> = null;
+  let lastStationPlaying: boolean | undefined;
+
   effect(() => {
+    const station = player.station();
+    if (station) {
+      const playing = player.playing();
+      if (shown && station === lastStation && playing === lastStationPlaying) return;
+      shown = true;
+      lastStation = station;
+      lastStationPlaying = playing;
+      lastSong = null;
+      // Live: no duration, so the system shows no seek bar.
+      void controls.update({ title: station.name, artist: t("stations.live"), position: 0, playing });
+      return;
+    }
+    lastStation = null;
     const song = player.current();
     const playing = player.playing();
     const duration = player.duration() || song?.duration || 0;

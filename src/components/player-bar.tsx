@@ -1,4 +1,4 @@
-import { platform, signal, Text, View, windowSize, type ViewStyle } from "nsh";
+import { openUrl, platform, signal, Text, View, windowSize, type ViewStyle } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Button } from "./button";
 import { t } from "../i18n";
@@ -20,7 +20,8 @@ const measuredFloatingHeight = signal(0);
 
 /** Vertical space reserved for a floating player bar (its height plus top/bottom gaps). */
 export function playerBarSpace(): number {
-  if (!usePlayer().current() || playerLayout() !== "floating") return 0;
+  const player = usePlayer();
+  if ((!player.current() && !player.station()) || playerLayout() !== "floating") return 0;
   const regular = wideLayout();
   const gap = regular ? 12 : 8;
   return (measuredFloatingHeight() || (regular ? 88 : 66)) + gap * 2;
@@ -60,8 +61,179 @@ function BarIconButton(props: {
   );
 }
 
-/** The bottom bar: 3-column desktop controls (info/actions, transport/seek, utilities/volume) or compact floating bar. */
+/** The bar's frame: docked along the bottom, or floating above the content. */
+function barClass() {
+  const floating = playerLayout() === "floating";
+  if (!floating) {
+    return `shrink-0 border-t border-border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] ${isGlass() ? "" : "bg-card"}`;
+  }
+  const surface = isGlass()
+    ? ""
+    : platform.os === "linux"
+      ? "border-border bg-card"
+      : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
+  if (wideLayout()) {
+    return `absolute inset-x-3 bottom-0 mb-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-2xl border px-4 py-3.5 ${surface}`;
+  }
+  return `absolute inset-x-2 bottom-2 z-10 overflow-hidden rounded-2xl border ${surface}`;
+}
+
+function barStyle(): ViewStyle | undefined {
+  if (playerLayout() !== "floating") return glassBarStyle();
+  if (isGlass()) return glassPanelStyle();
+  return {
+    backdropFilter: platform.os === "linux" ? undefined : "blur(24px) saturate(150%)",
+    boxShadow: [
+      {
+        x: 0,
+        y: 12,
+        blur: 32,
+        spread: -6,
+        color: isDark() ? "oklch(0 0 0 / 45%)" : "oklch(0.2 0.02 286 / 18%)",
+      },
+    ],
+  };
+}
+
+function measureBar(height: number) {
+  if (playerLayout() !== "floating" || height <= 0) return;
+  const rounded = Math.ceil(height);
+  if (rounded !== measuredFloatingHeight()) measuredFloatingHeight.set(rounded);
+}
+
+function volumeIcon(): IconName {
+  const { muted, volume } = usePlayer().state();
+  if (muted || volume === 0) return "VolumeX";
+  return volume < 0.5 ? "Volume1" : "Volume2";
+}
+
+/** Mute and the volume slider, on wide windows. */
+function VolumeControls() {
+  const player = usePlayer();
+  return (
+    <View class="ml-1 flex-row items-center gap-1.5">
+      <BarIconButton
+        testID="player-mute"
+        icon={volumeIcon()}
+        size={17}
+        label={t(player.state().muted ? "action.unmute" : "action.mute")}
+        onPress={() => player.toggleMute()}
+      />
+      <RangeSlider
+        testID="player-volume"
+        compact
+        accessibilityLabel={t("action.volume")}
+        class={windowSize().width >= 840 ? "w-24" : "w-16"}
+        max={1}
+        step={0.01}
+        value={player.state().muted ? 0 : player.state().volume}
+        onChange={(value) => player.setVolume(value)}
+      />
+    </View>
+  );
+}
+
+function LiveBadge() {
+  return (
+    <View testID="station-live" class="flex-row items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5">
+      <View class="size-1.5 rounded-full bg-destructive" />
+      <Text class="text-[10px] font-semibold uppercase text-destructive">{t("stations.liveBadge")}</Text>
+    </View>
+  );
+}
+
+/**
+ * The bar while an internet radio station plays: its name, live, play/pause
+ * and stop. A live stream has no length, so there is no seek bar, no next or
+ * previous, and none of a song's actions.
+ */
+function StationBar() {
+  const player = usePlayer();
+  const station = () => player.station();
+  const status = () =>
+    player.state().error ?? (player.state().loading ? t("stations.connecting") : t("stations.live"));
+  const toggle = (size: number, extra: string) => (
+    <Button
+      testID="player-toggle"
+      accessibilityLabel={player.playing() ? t("action.pause") : t("action.play")}
+      class={`items-center justify-center rounded-full bg-primary active:scale-95 ${extra}`}
+      style={glassPrimaryButtonStyle()}
+      onPress={() => player.toggle()}
+    >
+      <Icon
+        name={player.playing() ? "Pause" : "Play"}
+        size={size}
+        color="primary-foreground"
+        filled
+        class={player.playing() ? undefined : "ml-0.5"}
+      />
+    </Button>
+  );
+  return (
+    <View
+      testID="player-bar"
+      class={barClass()}
+      style={barStyle()}
+      onLayout={({ bounds }) => measureBar(bounds.size.height)}
+    >
+      <View class={`flex-row items-center gap-3 ${wideLayout() ? "" : "px-3.5 py-2.5"}`}>
+        <View class={`${wideLayout() ? "size-12" : "size-11"} items-center justify-center rounded-md bg-muted`}>
+          <Icon name="Radio" size={22} color="primary" />
+        </View>
+        <View class="min-w-0 flex-1 gap-0.5">
+          <View class="flex-row items-center gap-2">
+            <Text testID="station-title" class="line-clamp-1 shrink text-sm font-semibold text-foreground">
+              {station()?.name ?? ""}
+            </Text>
+            <If when={!player.state().error}>
+              <LiveBadge />
+            </If>
+          </View>
+          <Text class={`line-clamp-1 text-xs ${player.state().error ? "text-destructive" : "text-muted-foreground"}`}>
+            {status()}
+          </Text>
+        </View>
+        <If when={wideLayout() && station()?.homePageUrl}>
+          <BarIconButton
+            testID="station-homepage"
+            icon="ExternalLink"
+            size={16}
+            label={t("stations.openHomepage")}
+            onPress={() => void openUrl(station()!.homePageUrl!)}
+          />
+        </If>
+        {toggle(wideLayout() ? 16 : 18, wideLayout() ? "size-9" : "size-10")}
+        <Button
+          testID="player-stop"
+          accessibilityLabel={t("stations.stop")}
+          class="size-9 items-center justify-center rounded-full hover:bg-muted/70 active:bg-muted"
+          onPress={() => player.stopStation()}
+        >
+          <Icon name="Square" size={13} filled color={wideLayout() ? "muted-foreground" : "foreground"} />
+        </Button>
+        <If when={wideLayout()}>
+          <View class="flex-1 flex-row items-center justify-end gap-1">
+            <SleepTimerControl />
+            <VolumeControls />
+          </View>
+        </If>
+      </View>
+    </View>
+  );
+}
+
+/** The bottom bar: a station's live bar, or the song bar. */
 export function PlayerBar() {
+  const player = usePlayer();
+  return (
+    <If when={player.station()} else={<SongBar />}>
+      <StationBar />
+    </If>
+  );
+}
+
+/** The song bar: 3-column desktop controls (info/actions, transport/seek, utilities/volume) or compact floating bar. */
+function SongBar() {
   const player = usePlayer();
   const drag = signal<number | null>(null);
   const likeBusy = signal(false);
@@ -74,44 +246,6 @@ export function PlayerBar() {
   const progressPct = () => (duration() > 0 ? Math.min(100, Math.max(0, (position() / duration()) * 100)) : 0);
   const queueShown = () => (player.nowPlayingOpen() ? nowPlayingPanel() === "queue" : player.queueOpen());
   const starred = () => (track() ? player.isStarred(track()!) : false);
-
-  const volumeIcon = () => {
-    const { muted, volume } = player.state();
-    if (muted || volume === 0) return "VolumeX" as const;
-    return volume < 0.5 ? ("Volume1" as const) : ("Volume2" as const);
-  };
-
-  const barClass = () => {
-    if (!floating()) {
-      return `shrink-0 border-t border-border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] ${isGlass() ? "" : "bg-card"}`;
-    }
-    const surface = isGlass()
-      ? ""
-      : platform.os === "linux"
-        ? "border-border bg-card"
-        : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
-    if (regular()) {
-      return `absolute inset-x-3 bottom-0 mb-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-2xl border px-4 py-3.5 ${surface}`;
-    }
-    return `absolute inset-x-2 bottom-2 z-10 overflow-hidden rounded-2xl border ${surface}`;
-  };
-
-  const barStyle = (): ViewStyle | undefined => {
-    if (!floating()) return glassBarStyle();
-    if (isGlass()) return glassPanelStyle();
-    return {
-      backdropFilter: platform.os === "linux" ? undefined : "blur(24px) saturate(150%)",
-      boxShadow: [
-        {
-          x: 0,
-          y: 12,
-          blur: 32,
-          spread: -6,
-          color: isDark() ? "oklch(0 0 0 / 45%)" : "oklch(0.2 0.02 286 / 18%)",
-        },
-      ],
-    };
-  };
 
   function onLike() {
     const current = track();
@@ -126,11 +260,7 @@ export function PlayerBar() {
         testID="player-bar"
         class={barClass()}
         style={barStyle()}
-        onLayout={({ bounds }) => {
-          if (!floating() || bounds.size.height <= 0) return;
-          const height = Math.ceil(bounds.size.height);
-          if (height !== measuredFloatingHeight()) measuredFloatingHeight.set(height);
-        }}
+        onLayout={({ bounds }) => measureBar(bounds.size.height)}
       >
         <If
           when={regular()}
@@ -417,25 +547,7 @@ export function PlayerBar() {
                   </Animate>
                 </If>
               </Button>
-              <View class="ml-1 flex-row items-center gap-1.5">
-                <BarIconButton
-                  testID="player-mute"
-                  icon={volumeIcon()}
-                  size={17}
-                  label={t(player.state().muted ? "action.unmute" : "action.mute")}
-                  onPress={() => player.toggleMute()}
-                />
-                <RangeSlider
-                  testID="player-volume"
-                  compact
-                  accessibilityLabel={t("action.volume")}
-                  class={windowSize().width >= 840 ? "w-24" : "w-16"}
-                  max={1}
-                  step={0.01}
-                  value={player.state().muted ? 0 : player.state().volume}
-                  onChange={(value) => player.setVolume(value)}
-                />
-              </View>
+              <VolumeControls />
             </View>
           </View>
         </If>
