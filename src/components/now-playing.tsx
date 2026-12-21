@@ -18,7 +18,7 @@ import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../p
 import { usePlayer } from "../player/store";
 import { useServers } from "../state/servers";
 import { bigCoverTitle, LYRICS_BLUR_MAX, lyricsBlur, lyricsBlurSmooth, lyricsMode, lrclibLyrics, neteaseLyrics, nowPlayingStyle, phoneticLyrics } from "../state/settings";
-import { karaokeWords } from "../lib/karaoke";
+import { karaokeWords, lyricsDisplay } from "../lib/karaoke";
 import { Cover, coverSource, TiltCover } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
@@ -138,20 +138,25 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   });
 
   /**
-   * Synced lyrics that follow playback: the sung line lit and kept in the middle. Static mode shows
-   * them as plain text instead, without highlights, auto-scroll or transitions.
+   * How the lyrics show: the chosen mode, as far as their timing goes. Karaoke without word timings
+   * lights whole lines; lyrics without line timestamps are static.
    */
-  const animated = () => Boolean(lyrics()?.synced) && lyricsMode() !== "static";
+  const display = computed(() => lyricsDisplay(lyrics(), lyricsMode()));
+  /**
+   * Synced lyrics that follow playback: the sung line lit and kept in the middle. Static shows them
+   * as plain text instead, without highlights, auto-scroll or transitions.
+   */
+  const animated = () => display() !== "static";
   // A computed, so the per-line styles below only run again when the sung
   // line changes, not on every progress tick.
   const active = computed(() => {
     const current = lyrics();
     return animated() && current ? activeLine(current.lines, player.position() + LYRICS_LEAD) : -1;
   });
-  /** The sung line's words to light one by one: karaoke only, guessed when the source has no word timings. */
+  /** The sung line's words to light one by one: karaoke only, and only with the source's word timings. */
   const sungWords = computed(() => {
     const current = lyrics();
-    return current?.synced && lyricsMode() === "karaoke" ? karaokeWords(current.lines, active()) : undefined;
+    return current && display() === "karaoke" ? karaokeWords(current.lines, active()) : undefined;
   });
   /**
    * The playback position, advanced every frame while the sung line has words to light: the player
@@ -212,7 +217,7 @@ export function LyricsView(props: { large?: boolean; compact?: boolean }) {
   /** Each line eases between sung and not sung: blur, brightness and a slight lift in size. */
   const lineStyle = (index: number): ViewStyle => {
     // Static: every line plain and still, the same size and place as when animated.
-    if (lyricsMode() === "static") return { padding: BLUR_ROOM, margin: -BLUR_ROOM };
+    if (display() === "static") return { padding: BLUR_ROOM, margin: -BLUR_ROOM };
     const current = active();
     const sung = index === current;
     const near = current >= 0 && Math.abs(index - current) === 1;

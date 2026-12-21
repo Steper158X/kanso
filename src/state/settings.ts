@@ -56,8 +56,8 @@ export const glassSupported = () => platform.os !== "linux";
 export type NowPlayingStyle = "classic" | "tilt" | "cover";
 /**
  * How lyrics show: as static text without effects (no highlight, auto-scroll or transitions), the
- * sung line lit as a whole, or karaoke, lighting each word as it is sung (with the source's word
- * timings, or timings guessed from the line's).
+ * sung line lit as a whole, or karaoke, lighting each word as it is sung. Each needs the timing it
+ * shows: karaoke without word timings lights whole lines, and unsynced lyrics are static.
  */
 export type LyricsMode = "static" | "line" | "karaoke";
 export const LYRICS_MODES: readonly LyricsMode[] = ["static", "line", "karaoke"];
