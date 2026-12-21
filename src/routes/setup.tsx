@@ -6,7 +6,7 @@ import { KansoMark } from "../components/kanso-mark";
 import { Animate, enterFrom } from "../components/motion";
 import { ServerForm } from "../components/server-form";
 import { locale, LOCALE_OPTIONS, setLocale, t } from "../i18n";
-import { glassMenuStyle, glassPanelStyle, isDark, isGlass, pageBgClass } from "../lib/glass";
+import { glassMenuMacos, glassMenuStyle, glassMenuWindows, glassPanelStyle, isDark, isGlass, pageBgClass } from "../lib/glass";
 import { sheetBottomClass } from "../lib/system-bars";
 import { ACCENT_HUES, accent, isMonoAccent } from "../state/settings";
 import { useServers } from "../state/servers";
@@ -56,6 +56,8 @@ function LanguageSelect() {
       offset={4}
       popupClass={`min-w-44 rounded-(--radius) border border-border bg-popover p-1 shadow-lg ${sheetBottomClass}`}
       popupStyle={glassMenuStyle()}
+      popupWindows={glassMenuWindows()}
+      popupMacos={glassMenuMacos()}
       listClass="gap-0.5"
       itemClass="group cursor-pointer rounded-md px-3 py-2.5 focus:bg-accent selected:bg-primary/15"
       renderItem={(item) => (
