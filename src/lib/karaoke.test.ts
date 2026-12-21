@@ -1,49 +1,39 @@
 import { expect, test } from "nsh/test";
-import { estimateWords, karaokePieces, karaokeWords } from "./karaoke";
+import { karaokeWords, lyricsDisplay } from "./karaoke";
 
-test("cuts spaced words whole and Japanese, Chinese and Thai text by character", () => {
-  expect(karaokePieces("Hello big world")).toEqual(["Hello ", "big ", "world"]);
-  expect(karaokePieces("君の名は")).toEqual(["君", "の", "名", "は"]);
-  expect(karaokePieces("我爱你 baby")).toEqual(["我", "爱", "你 ", "baby"]);
-  // Thai vowel and tone marks stay with the consonant before them.
-  expect(karaokePieces("รักน้อง")).toEqual(["รั", "ก", "น้", "อ", "ง"]);
-  // Korean is written with spaces, so it lights word by word.
-  expect(karaokePieces("사랑해 너를")).toEqual(["사랑해 ", "너를"]);
-  expect(karaokePieces("Hello big world").join("")).toBe("Hello big world");
+const words = { start: 1, value: "a b", words: [{ start: 1, text: "a " }, { start: 1.8, text: "b" }] };
+const wordTimed = { synced: true, lines: [words, { start: 2, value: "cc dd" }] };
+const lineTimed = { synced: true, lines: [{ start: 1, value: "a b" }, { start: 2, value: "cc dd" }] };
+const plain = { synced: false, lines: [{ value: "a b" }, { value: "cc dd" }] };
+
+test("karaoke lights words only with the source's word timings", () => {
+  expect(lyricsDisplay(wordTimed, "karaoke")).toBe("karaoke");
+  // Line timestamps only: the sung line is lit as a whole, no word timing is guessed.
+  expect(lyricsDisplay(lineTimed, "karaoke")).toBe("line");
+  // Unsynced: plain text.
+  expect(lyricsDisplay(plain, "karaoke")).toBe("static");
 });
 
-test("spreads a line's time over its words by length", () => {
-  expect(estimateWords({ start: 10, value: "ab cd" }, 11)).toEqual([
-    { start: 10, text: "ab " },
-    { start: 10.5, text: "cd" },
-  ]);
-  expect(estimateWords({ start: 0, value: "一二三四" }, 2)).toEqual([
-    { start: 0, text: "一" },
-    { start: 0.5, text: "二" },
-    { start: 1, text: "三" },
-    { start: 1.5, text: "四" },
-  ]);
+test("line lights lines only with line timestamps", () => {
+  expect(lyricsDisplay(wordTimed, "line")).toBe("line");
+  expect(lyricsDisplay(lineTimed, "line")).toBe("line");
+  expect(lyricsDisplay(plain, "line")).toBe("static");
+  // Marked synced but without a single timestamp.
+  expect(lyricsDisplay({ synced: true, lines: [{ value: "a" }] }, "line")).toBe("static");
 });
 
-test("does not stretch a line over a long break, or guess without a start", () => {
-  // Two characters take at most 0.6 s each, though the next line is a minute away.
-  expect(estimateWords({ start: 5, value: "愛し" }, 65)).toEqual([
-    { start: 5, text: "愛" },
-    { start: 5.6, text: "し" },
-  ]);
-  // The last line has no next one, so it takes the capped time too.
-  expect(estimateWords({ start: 5, value: "愛し" })?.[1].start).toBe(5.6);
-  expect(estimateWords({ value: "plain" }, 3)).toBe(undefined);
-  expect(estimateWords({ start: 1, value: "  " }, 3)).toBe(undefined);
+test("static stays static, and no lyrics show as static", () => {
+  expect(lyricsDisplay(wordTimed, "static")).toBe("static");
+  expect(lyricsDisplay(lineTimed, "static")).toBe("static");
+  expect(lyricsDisplay(plain, "static")).toBe("static");
+  expect(lyricsDisplay(null, "karaoke")).toBe("static");
 });
 
-test("prefers the source's word timings", () => {
-  const timed = { start: 1, value: "a b", words: [{ start: 1, text: "a " }, { start: 1.8, text: "b" }] };
-  const lines = [timed, { start: 2, value: "cc dd" }, { start: 4, value: "next" }];
-  expect(karaokeWords(lines, 0)).toBe(timed.words);
-  expect(karaokeWords(lines, 1)).toEqual([
-    { start: 2, text: "cc " },
-    { start: 2.5, text: "dd" },
-  ]);
-  expect(karaokeWords(lines, 5)).toBe(undefined);
+test("lights only the source's word timings, never guessed ones", () => {
+  expect(karaokeWords(wordTimed.lines, 0)).toBe(words.words);
+  // A line without word timings in otherwise word-timed lyrics is lit as a whole.
+  expect(karaokeWords(wordTimed.lines, 1)).toBe(undefined);
+  expect(karaokeWords(lineTimed.lines, 0)).toBe(undefined);
+  expect(karaokeWords([{ start: 1, value: "a", words: [] }], 0)).toBe(undefined);
+  expect(karaokeWords(wordTimed.lines, 5)).toBe(undefined);
 });
