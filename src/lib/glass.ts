@@ -27,6 +27,8 @@ interface GlassPalette {
   rim: string;
   rimSoft: string;
   shade: string;
+  /** The opaque popover surface, for menus when nothing blurs behind them. */
+  solid: string;
 }
 
 function palette(dark: boolean): GlassPalette {
@@ -39,6 +41,7 @@ function palette(dark: boolean): GlassPalette {
       rim: "oklch(1 0 0 / 22%)",
       rimSoft: "oklch(1 0 0 / 8%)",
       shade: "oklch(0 0 0 / 40%)",
+      solid: "oklch(0.21 0.007 286)",
     };
   }
   return {
@@ -49,6 +52,7 @@ function palette(dark: boolean): GlassPalette {
     rim: "oklch(1 0 0 / 85%)",
     rimSoft: "oklch(1 0 0 / 28%)",
     shade: "oklch(0.2 0.02 286 / 14%)",
+    solid: "oklch(1 0 0)",
   };
 }
 
@@ -180,6 +184,27 @@ export function glassPopoverStyle(): ViewStyle | undefined {
     backdropFilter: backdropFilter(),
     glassEffect: "regular",
     boxShadow: shadow,
+  };
+}
+
+/**
+ * Dropdown, context and select menus: frosted glass with the dense popover tint
+ * so items stay readable. With nothing to blur (blur set to 0, or a platform
+ * without backdrop blur) the menu falls back to the opaque popover surface.
+ */
+export function glassMenuStyle(): ViewStyle | undefined {
+  if (!isGlass()) return undefined;
+  const p = palette(isDark());
+  const filter = backdropFilter();
+  return {
+    backgroundColor: filter ? p.tintStrong : p.solid,
+    borderColor: p.line,
+    backdropFilter: filter,
+    glassEffect: filter ? "regular" : undefined,
+    boxShadow: [
+      { x: 0, y: 1, blur: 1, color: p.rim, inset: true },
+      { x: 0, y: 16, blur: 48, spread: -10, color: p.shade },
+    ],
   };
 }
 

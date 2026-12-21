@@ -1,6 +1,6 @@
 import { View, Text, type JSX } from "nsh";
 import { ContextMenu, Menu, MenuItem, MenuSeparator, Submenu } from "nsh/base";
-import { glassPopoverStyle, isGlass } from "../lib/glass";
+import { glassMenuStyle } from "../lib/glass";
 import { sheetBottomClass } from "../lib/system-bars";
 import { Icon, type IconName } from "./icon";
 
@@ -18,7 +18,7 @@ export type DropdownEntry =
   | "separator";
 
 const POPUP =
-  "min-w-56 rounded-xl border border-border/70 bg-popover/95 p-1.5 shadow-2xl " +
+  "min-w-56 rounded-xl border border-border bg-popover p-1.5 shadow-2xl " +
   `transition-[opacity,transform] duration-150 ease-out ${sheetBottomClass}`;
 const POPUP_START = "opacity-0 scale-95 -translate-y-1";
 const POPUP_END = "opacity-0 scale-95";
@@ -121,7 +121,7 @@ export function Dropdown(props: {
         offset={6}
         margin={8}
         popupClass={POPUP}
-        popupStyle={isGlass() ? glassPopoverStyle() : undefined}
+        popupStyle={glassMenuStyle()}
         popupStartingClass={POPUP_START}
         popupEndingClass={POPUP_END}
       >
@@ -145,7 +145,7 @@ export function ContextDropdown(props: {
       offset={2}
       margin={8}
       popupClass={POPUP}
-      popupStyle={isGlass() ? glassPopoverStyle() : undefined}
+      popupStyle={glassMenuStyle()}
       popupStartingClass={POPUP_START}
       popupEndingClass={POPUP_END}
     >
