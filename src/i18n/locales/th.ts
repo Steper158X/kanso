@@ -50,6 +50,7 @@ export const th: Record<MessageKey, string> = {
   "action.startRadio": "เริ่มวิทยุจากเพลงนี้",
   "action.songInfo": "ข้อมูลเพลง",
   "action.artistInfo": "ข้อมูลศิลปิน",
+  "action.albumInfo": "ข้อมูลอัลบั้ม",
   "action.rate": "ให้คะแนน",
   "rating.stars": "{count} ดาว",
   "rating.oneStar": "1 ดาว",
@@ -64,6 +65,7 @@ export const th: Record<MessageKey, string> = {
   "info.disc": "แผ่น",
   "info.year": "ปี",
   "info.genre": "แนวเพลง",
+  "info.songs": "จำนวนเพลง",
   "info.duration": "ความยาว",
   "info.format": "รูปแบบไฟล์",
   "info.bitRate": "บิตเรต",
@@ -200,6 +202,7 @@ export const th: Record<MessageKey, string> = {
   "album.disc": "แผ่นที่ {n}",
   "album.discCount": "{count} แผ่น",
   "album.playCount": "เล่นแล้ว {count} ครั้ง",
+  "album.noSongs": "อัลบั้มนี้ไม่มีเพลง",
   "action.goToArtist": "ไปที่ศิลปิน",
 
   "playlists.title": "เพลย์ลิสต์",
@@ -684,6 +687,7 @@ export const th: Record<MessageKey, string> = {
 
   "share.title": "แชร์เพลง",
   "share.artistTitle": "แชร์ศิลปิน",
+  "share.albumTitle": "แชร์อัลบั้ม",
   "share.expiration": "วันหมดอายุ",
   "share.expirationHint": "เว้นว่างไว้เพื่อใช้วันหมดอายุเริ่มต้นของเซิร์ฟเวอร์",
   "share.expirationPast": "เลือกเวลาในอนาคต",

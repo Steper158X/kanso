@@ -1256,3 +1256,126 @@ test("the artist page plays the artist and opens the same menu from its more but
   // The page's own heart follows the menu.
   await app.waitUntil(() => app.accessibility("id:artist-star")?.selected === true);
 });
+
+const albumMenuRoutes = {
+  "GET https://music.test/rest/getAlbum?*": ok({
+    album: {
+      id: "al1",
+      name: "Blue Album",
+      artist: "Kanso Band",
+      artistId: "ar1",
+      year: 2021,
+      genre: "Ambient",
+      songCount: 2,
+      duration: 380,
+      playCount: 12,
+      song: [song, song2],
+    },
+  }),
+  "GET https://music.test/rest/unstar*": ok(),
+};
+
+async function searchAlbums(app: Awaited<ReturnType<typeof connect>>) {
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-albums");
+  await app.waitFor("id:album-al1");
+}
+
+const albumRequest = (app: Awaited<ReturnType<typeof connect>>, ...parts: string[]) =>
+  app.requests().some(({ url }) => parts.every((part) => url.includes(part)));
+
+test("an album's right-click menu plays, queues, favorites, rates and adds the album to a playlist", async () => {
+  const app = await connect("windows", {}, albumMenuRoutes);
+  await searchAlbums(app);
+
+  await app.rightClick("id:album-al1");
+  await app.press("text:Play");
+  await app.waitUntil(() => opened(app, "s1"));
+  expect(albumRequest(app, "/rest/getAlbum?", "id=al1")).toBe(true);
+
+  await app.rightClick("id:album-al1");
+  expect(app.shows("text:Shuffle")).toBe(true);
+  expect(app.shows("text:Play next")).toBe(true);
+  expect(app.shows("text:Go to artist")).toBe(false);
+  await app.press("text:Add to queue");
+  await app.waitUntil(() => app.requests().filter(({ url }) => url.includes("/rest/getAlbum?")).length === 2);
+
+  await app.rightClick("id:album-al1");
+  await app.press("text:Add to favorites");
+  await app.waitUntil(() => albumRequest(app, "/rest/star?", "albumId=al1"));
+  await app.rightClick("id:album-al1");
+  await app.press("text:Remove from favorites");
+  await app.waitUntil(() => albumRequest(app, "/rest/unstar?", "albumId=al1"));
+
+  await app.rightClick("id:album-al1");
+  await app.press("text:Rating");
+  await app.press("text:4 stars");
+  await app.waitUntil(() => albumRequest(app, "setRating", "id=al1", "rating=4"));
+
+  await app.rightClick("id:album-al1");
+  await app.press("text:Add to playlist");
+  await app.waitFor("id:add-to-p1");
+  await app.press("id:add-to-p1");
+  await app.waitUntil(() =>
+    app.requests().some((request) => request.url.includes("updatePlaylist") && `${request.url}${request.body ?? ""}`.includes("s2")),
+  );
+});
+
+test("an album's menu shows its details, rates it there and shares it", async () => {
+  const app = await connect("windows", {}, albumMenuRoutes);
+  await searchAlbums(app);
+
+  await app.rightClick("id:album-al1");
+  await app.press("text:Album info");
+  await app.waitFor("id:album-info >> text:Ambient");
+  for (const text of ["Kanso Band", "2021", "6:20", "12"]) expect(app.texts()).toContain(text);
+  await app.press("id:album-info-rating-5");
+  await app.waitUntil(() => albumRequest(app, "setRating", "id=al1", "rating=5"));
+  await app.press("id:album-info-star");
+  await app.waitUntil(() => albumRequest(app, "/rest/star?", "albumId=al1"));
+  await app.press("id:album-info-open");
+  await app.waitFor("id:album-star");
+  expect(app.shows("id:album-info")).toBe(false);
+  // The album page's heart and stars follow the changes made in the dialog.
+  await app.waitUntil(() => app.accessibility("id:album-star")?.selected === true);
+
+  await app.press("id:page-header >> id:nav-back");
+  await app.waitFor("id:album-al1");
+  await app.rightClick("id:album-al1");
+  expect(app.shows("text:Remove from favorites")).toBe(true);
+  await app.press("text:Share");
+  await app.waitFor("id:share-create");
+  expect(app.shows("text:Share album")).toBe(true);
+});
+
+test("an album's menu heart turns back when the server fails", async () => {
+  const app = await connect("windows", {}, { ...albumMenuRoutes, "GET https://music.test/rest/star*": { status: 500 } });
+  await searchAlbums(app);
+  await app.rightClick("id:album-al1");
+  await app.press("text:Add to favorites");
+  await app.waitUntil(() => albumRequest(app, "/rest/star?", "albumId=al1"));
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Something went wrong")));
+  await app.rightClick("id:album-al1");
+  await app.waitFor("text:Add to favorites");
+  expect(app.shows("text:Remove from favorites")).toBe(false);
+});
+
+test("album tiles on the home page open the same menu", async () => {
+  const blue = { id: "al1", name: "Blue Album", artist: "Kanso Band", artistId: "ar1" };
+  const app = await connect("windows", {}, {
+    ...albumMenuRoutes,
+    "GET https://music.test/rest/getAlbumList2*": ok({ albumList2: { album: [blue] } }),
+    "GET https://music.test/rest/getStarred2*": ok({ starred2: { song: [], album: [{ ...blue, starred: "2026-12-01T00:00:00Z" }], artist: [] } }),
+  });
+  await app.press("id:tab-home");
+  await app.waitFor("id:newest-album-al1");
+  await app.rightClick("id:newest-album-al1");
+  await app.press("text:Play next");
+  await app.waitUntil(() => albumRequest(app, "/rest/getAlbum?", "id=al1"));
+
+  await app.rightClick("id:newest-album-al1");
+  await app.press("text:Go to artist");
+  await app.waitFor("id:artist-header-cover");
+});
