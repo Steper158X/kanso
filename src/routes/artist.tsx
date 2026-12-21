@@ -148,6 +148,9 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
               <ArtistActions artist={data()!.artist} />
             </View>
           </View>
+          <If when={info()?.biography}>
+            <ArtistBiography biography={info()!.biography!} />
+          </If>
           <If when={songs().length > 0}>
             <Section title={t("artists.topSongs")}>
               <View class={pageWide() ? "px-6" : "px-2"}>
@@ -188,9 +191,6 @@ export function ArtistPage(props: { id: string; topBar?: JSX.Element }) {
                 </View>
               </View>
             </Section>
-          </If>
-          <If when={info()?.biography}>
-            <ArtistBiography biography={info()!.biography!} />
           </If>
           <If when={(info()?.similarArtists.length ?? 0) > 0}>
             <Section title={t("artists.similar")}>
