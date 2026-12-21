@@ -1193,14 +1193,15 @@ test("an artist's menu shows info and shares all of the artist's albums", async 
 
   await app.rightClick("id:artist-ar1");
   await app.press("text:Artist info");
-  await app.waitFor("id:artist-info-bio");
-  expect(app.texts()).toContain("Kanso Band make quiet records.");
   // Two albums with three songs between them.
-  expect(app.texts()).toContain("2");
-  expect(app.texts()).toContain("3");
+  await app.waitFor("id:artist-info >> text:3");
+  expect(app.shows("id:artist-info >> text:2")).toBe(true);
+  // The dialog leaves the biography to the artist page.
+  expect(app.shows("id:artist-info-bio")).toBe(false);
+  expect(app.texts()).not.toContain("Kanso Band make quiet records.");
   await app.press("id:artist-info-open");
   await app.waitFor("id:artist-star");
-  expect(app.shows("id:artist-info-bio")).toBe(false);
+  expect(app.shows("id:artist-info")).toBe(false);
   await app.press("id:artist-rating-4");
   await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("rating=4")));
 
@@ -1323,7 +1324,7 @@ test("an album's right-click menu plays, queues, favorites, rates and adds the a
   );
 });
 
-test("an album's menu shows its details, rates it there and shares it", async () => {
+test("an album's menu shows its details and shares it", async () => {
   const app = await connect("windows", {}, albumMenuRoutes);
   await searchAlbums(app);
 
@@ -1331,20 +1332,17 @@ test("an album's menu shows its details, rates it there and shares it", async ()
   await app.press("text:Album info");
   await app.waitFor("id:album-info >> text:Ambient");
   for (const text of ["Kanso Band", "2021", "6:20", "12"]) expect(app.texts()).toContain(text);
-  await app.press("id:album-info-rating-5");
-  await app.waitUntil(() => albumRequest(app, "setRating", "id=al1", "rating=5"));
-  await app.press("id:album-info-star");
-  await app.waitUntil(() => albumRequest(app, "/rest/star?", "albumId=al1"));
+  // The dialog only shows information: no heart or stars of its own.
+  expect(app.shows("id:album-info-star")).toBe(false);
+  expect(app.shows("id:album-info-rating-5")).toBe(false);
   await app.press("id:album-info-open");
   await app.waitFor("id:album-star");
   expect(app.shows("id:album-info")).toBe(false);
-  // The album page's heart and stars follow the changes made in the dialog.
-  await app.waitUntil(() => app.accessibility("id:album-star")?.selected === true);
 
   await app.press("id:page-header >> id:nav-back");
   await app.waitFor("id:album-al1");
   await app.rightClick("id:album-al1");
-  expect(app.shows("text:Remove from favorites")).toBe(true);
+  expect(app.shows("text:Add to favorites")).toBe(true);
   await app.press("text:Share");
   await app.waitFor("id:share-create");
   expect(app.shows("text:Share album")).toBe(true);

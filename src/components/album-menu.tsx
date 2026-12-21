@@ -1,4 +1,4 @@
-import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { resource, Scroll, signal, Text, type JSX } from "nsh";
 import { t } from "../i18n";
 import { formatTime } from "../lib/format";
 import { formatDateTime } from "../lib/song-info";
@@ -11,9 +11,8 @@ import { usePlaylists } from "../state/playlists";
 import { useServers } from "../state/servers";
 import { toast } from "../state/toasts";
 import { Button } from "./button";
-import { Cover } from "./cover";
 import { ContextDropdown, type DropdownEntry } from "./dropdown";
-import { FavoriteButton, RatingStars, showError } from "./favorite-rating";
+import { showError } from "./favorite-rating";
 import { Icon, type IconName } from "./icon";
 import { InfoList, openShareItems, Sheet } from "./song-dialogs";
 
@@ -201,38 +200,9 @@ function AlbumInfoDialog() {
   const close = () => infoAlbum.set(null);
   return (
     <Sheet testID="album-info" open={Boolean(infoAlbum())} title={t("action.albumInfo")} onClose={close}>
-      <View class="flex-row items-center gap-3">
-        <Cover id={album()?.coverArt} size={120} class="size-14" />
-        <Text testID="album-info-name" class="line-clamp-2 flex-1 font-medium text-popover-foreground">
-          {album()?.name ?? ""}
-        </Text>
-      </View>
-      <If when={infoAlbum()}>
-        <View class="flex-row items-center gap-1">
-          <FavoriteButton
-            testID="album-info-star"
-            starred={albumStarred(infoAlbum()!)}
-            onChange={async (next) => {
-              const current = infoAlbum()!;
-              const client = servers.client();
-              if (!client) return;
-              await (next ? client.star(current.id, "albumId") : client.unstar(current.id, "albumId"));
-              noteAlbumChange(current.id, { starred: next });
-            }}
-          />
-          <RatingStars
-            testID="album-info-rating"
-            rating={albumRating(infoAlbum()!)}
-            onRate={async (value) => {
-              const current = infoAlbum()!;
-              const client = servers.client();
-              if (!client) return;
-              await client.setRating(current.id, value);
-              noteAlbumChange(current.id, { rating: value });
-            }}
-          />
-        </View>
-      </If>
+      <Text testID="album-info-name" class="line-clamp-2 font-medium text-popover-foreground">
+        {album()?.name ?? ""}
+      </Text>
       <Scroll class="shrink" contentClass="gap-4">
         <InfoList rows={rows()} />
         <If when={details.loading()}>
