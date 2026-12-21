@@ -1,6 +1,7 @@
 import { platform, Scroll, signal, Text, View, type JSX, type ScrollRef } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Radio } from "nsh/base";
+import { ArtistContextMenu } from "./artist-menu";
 import { Button } from "./button";
 import { t, type MessageKey } from "../i18n";
 import { subsonicErrorKey } from "../lib/subsonic";
@@ -337,8 +338,10 @@ function ShelfArrow(props: { side: "left" | "right"; visible: boolean; onPress: 
   );
 }
 
+/** An artist in a vertical list; a right click or long press opens its menu. */
 export function ArtistRow(props: { artist: Artist }) {
   return (
+    <ArtistContextMenu artist={props.artist}>
     <Button
       testID={`artist-${props.artist.id}`}
       class="flex-row items-center gap-3 rounded-(--radius) p-2 active:bg-muted"
@@ -354,6 +357,7 @@ export function ArtistRow(props: { artist: Artist }) {
         </If>
       </View>
     </Button>
+    </ArtistContextMenu>
   );
 }
 

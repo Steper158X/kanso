@@ -1,4 +1,4 @@
-import { signal, View } from "nsh";
+import { effect, signal, untracked, View } from "nsh";
 import { t, type MessageKey } from "../i18n";
 import { SubsonicError, subsonicErrorKey } from "../lib/subsonic";
 import { useServers } from "../state/servers";
@@ -6,7 +6,7 @@ import { toast } from "../state/toasts";
 import { Button } from "./button";
 import { Icon } from "./icon";
 
-function showError(error: unknown) {
+export function showError(error: unknown) {
   toast(t(subsonicErrorKey(error) as MessageKey), undefined, "error");
 }
 
@@ -30,6 +30,15 @@ export function useConnectedClient() {
 
 /** "artist:<server id>" for each server that refused to rate that kind of item this session. */
 const ratingRefused = signal<ReadonlySet<string>>(new Set());
+const refusedKey = (kind: string) => `${kind}:${useServers().activeId() ?? ""}`;
+
+/** Whether the connected server refused to rate `kind` (such as "artist") earlier this session. */
+export const ratingRefusedFor = (kind: string) => ratingRefused().has(refusedKey(kind));
+
+/** Hides ratings of `kind` on the connected server for the rest of the session. */
+export function markRatingRefused(kind: string) {
+  ratingRefused.set(new Set([...ratingRefused(), refusedKey(kind)]));
+}
 
 /**
  * A heart that stars or unstars something on the server. It changes at once
@@ -42,6 +51,11 @@ export function FavoriteButton(props: {
   size?: number;
 }) {
   const starred = signal(props.starred);
+  // Follows the owner when it changes the value (another control starred the same item).
+  effect(() => {
+    const value = props.starred;
+    untracked(() => starred.set(value));
+  });
   async function toggle() {
     const next = !starred();
     starred.set(next);
@@ -80,11 +94,13 @@ export function RatingStars(props: {
   refusedKind?: string;
   size?: number;
 }) {
-  const servers = useServers();
   const rating = signal(props.rating);
+  effect(() => {
+    const value = props.rating;
+    untracked(() => rating.set(value));
+  });
   const hover = signal(0);
-  const refusedKey = () => (props.refusedKind ? `${props.refusedKind}:${servers.activeId() ?? ""}` : "");
-  const hidden = () => !!refusedKey() && ratingRefused().has(refusedKey());
+  const hidden = () => !!props.refusedKind && ratingRefusedFor(props.refusedKind);
 
   async function rate(value: number) {
     const previous = rating();
@@ -94,8 +110,8 @@ export function RatingStars(props: {
       await props.onRate(next);
     } catch (error) {
       rating.set(previous);
-      if (refusedKey() && rejectedByServer(error)) {
-        ratingRefused.set(new Set([...ratingRefused(), refusedKey()]));
+      if (props.refusedKind && rejectedByServer(error)) {
+        markRatingRefused(props.refusedKind);
       } else {
         showError(error);
       }

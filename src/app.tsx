@@ -9,6 +9,7 @@ import { KansoMark } from "./components/kanso-mark";
 import { LyricsView, NowPlaying, NowPlayingPane, QueueView } from "./components/now-playing";
 import { PlaylistDialogs } from "./components/playlist-dialogs";
 import { SongDialogs } from "./components/song-dialogs";
+import { ArtistDialogs } from "./components/artist-menu";
 import { PlayerBar, playerBarSpace } from "./components/player-bar";
 import { initI18n, t, type MessageKey } from "./i18n";
 import {
@@ -616,6 +617,7 @@ export function App() {
           <NowPlaying />
           <PlaylistDialogs />
           <SongDialogs />
+          <ArtistDialogs />
           <SettingsDialog titleBarHeight={integratedTitleBar?.height} />
         </If>
       </If>

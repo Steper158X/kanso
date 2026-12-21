@@ -49,6 +49,7 @@ export const th: Record<MessageKey, string> = {
   "action.goToAlbum": "ไปที่อัลบั้ม",
   "action.startRadio": "เริ่มวิทยุจากเพลงนี้",
   "action.songInfo": "ข้อมูลเพลง",
+  "action.artistInfo": "ข้อมูลศิลปิน",
   "action.rate": "ให้คะแนน",
   "rating.stars": "{count} ดาว",
   "rating.oneStar": "1 ดาว",
@@ -187,6 +188,9 @@ export const th: Record<MessageKey, string> = {
   "artists.albums": "อัลบั้ม",
   "artists.topSongs": "เพลงยอดนิยม",
   "artists.rate": "ให้คะแนนศิลปินนี้",
+  "artists.openPage": "เปิดหน้าศิลปิน",
+  "artists.noSongs": "ศิลปินนี้ไม่มีเพลง",
+  "artists.songs": "เพลง",
 
   "album.playAll": "เล่นทั้งหมด",
   "album.shufflePlay": "สุ่มเล่น",
@@ -679,6 +683,7 @@ export const th: Record<MessageKey, string> = {
   "toast.queueCleared": "ล้างคิวเพลงแล้ว",
 
   "share.title": "แชร์เพลง",
+  "share.artistTitle": "แชร์ศิลปิน",
   "share.expiration": "วันหมดอายุ",
   "share.expirationHint": "เว้นว่างไว้เพื่อใช้วันหมดอายุเริ่มต้นของเซิร์ฟเวอร์",
   "share.expirationPast": "เลือกเวลาในอนาคต",

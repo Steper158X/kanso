@@ -1,5 +1,6 @@
 import { List, resource, signal, Text, View } from "nsh";
 import { EmptyState, ErrorState, Loading, PageTitle, useGrid, type OwnTitle } from "../components/common";
+import { ArtistContextMenu } from "../components/artist-menu";
 import { Cover } from "../components/cover";
 import { floatingScrollInset } from "../components/player-bar";
 import { t } from "../i18n";
@@ -8,10 +9,14 @@ import type { Artist } from "../lib/types";
 import { openArtist } from "../navigation";
 import { useServers } from "../state/servers";
 
-/** An artist as a square portrait, cornered like an album cover, with the name and album count under it. */
+/**
+ * An artist as a square portrait, cornered like an album cover, with the name and album count
+ * under it. A press opens the artist; a right click or long press opens its menu.
+ */
 export function ArtistCard(props: { artist: Artist }) {
   const hovered = signal(false);
   return (
+    <ArtistContextMenu artist={props.artist}>
     <View
       testID={`artist-${props.artist.id}`}
       role="button"
@@ -42,6 +47,7 @@ export function ArtistCard(props: { artist: Artist }) {
         </If>
       </View>
     </View>
+    </ArtistContextMenu>
   );
 }
 

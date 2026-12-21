@@ -49,6 +49,7 @@ export const es: PartialMessages = {
   "action.goToAlbum": "Ir al álbum",
   "action.startRadio": "Iniciar radio de la canción",
   "action.songInfo": "Información de la canción",
+  "action.artistInfo": "Información del artista",
   "action.rate": "Valoración",
   "rating.stars": "{count} estrellas",
   "rating.oneStar": "1 estrella",
@@ -188,6 +189,9 @@ export const es: PartialMessages = {
   "artists.albums": "Álbumes",
   "artists.topSongs": "Canciones populares",
   "artists.rate": "Valorar a este artista",
+  "artists.openPage": "Abrir página del artista",
+  "artists.noSongs": "Este artista no tiene canciones",
+  "artists.songs": "Canciones",
 
   "album.playAll": "Reproducir todo",
   "album.shufflePlay": "Aleatorio",
@@ -678,6 +682,7 @@ export const es: PartialMessages = {
   "toast.queueCleared": "Cola vaciada",
 
   "share.title": "Compartir canción",
+  "share.artistTitle": "Compartir artista",
   "share.expiration": "Caducidad",
   "share.expirationHint": "Déjalo vacío para usar la caducidad predeterminada del servidor.",
   "share.expirationPast": "Elige una fecha futura.",
