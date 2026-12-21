@@ -929,6 +929,11 @@ test("the artist page shows the biography as text, its Read more link and simila
   expect(artistAt).toBeGreaterThanOrEqual(0);
   expect(infoAt).toBeGreaterThan(artistAt);
 
+  // The biography sits above the top songs.
+  await app.waitFor("text:Top songs");
+  const bio = app.layout("id:artist-bio")!;
+  expect(bio.y + bio.height).toBeLessThanOrEqual(app.layout("text:Top songs")!.y);
+
   const text = app.texts().find((shown) => shown.includes("quiet records"))!;
   expect(text).toContain("Formed in 2001 & still touring.");
   expect(text).not.toContain("<");
