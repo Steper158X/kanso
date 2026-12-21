@@ -1,4 +1,11 @@
-import { colorScheme, platform, type BoxShadowLayer, type ViewStyle } from "nsh";
+import {
+  colorScheme,
+  platform,
+  type BoxShadowLayer,
+  type MacOSProps,
+  type ViewStyle,
+  type WindowsProps,
+} from "nsh";
 import {
   ACCENT_HUES,
   isMonoAccent,
@@ -206,6 +213,22 @@ export function glassMenuStyle(): ViewStyle | undefined {
       { x: 0, y: 16, blur: 48, spread: -10, color: p.shade },
     ],
   };
+}
+
+/**
+ * A menu popup on the desktops is a window of its own, so its `backdropFilter` has
+ * nothing of the app behind it to blur. These give that window the system's blur of
+ * what is behind it (Acrylic on Windows 11, the menu material on macOS) under the
+ * translucent tint of `glassMenuStyle`. Pass them as `popupWindows` / `popupMacos`.
+ */
+export function glassMenuWindows(): WindowsProps | undefined {
+  if (!isGlass() || !backdropFilter() || platform.os !== "windows") return undefined;
+  return { backdrop: { material: "blur" } };
+}
+
+export function glassMenuMacos(): MacOSProps | undefined {
+  if (!isGlass() || !backdropFilter() || platform.os !== "macos") return undefined;
+  return { backdrop: { material: "menu", blending: "behindWindow" } };
 }
 
 /** Primary translucent glass button (e.g. player bar play/pause). */

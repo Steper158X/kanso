@@ -10,7 +10,7 @@ import { Dropdown } from "../components/dropdown";
 import { Icon, type IconName } from "../components/icon";
 import { ServerForm } from "../components/server-form";
 import { locale, LOCALE_OPTIONS, setLocale, t, type MessageKey } from "../i18n";
-import { glassBarStyle, glassMenuStyle, glassPanelStyle, glassPopoverStyle, isDark, isGlass } from "../lib/glass";
+import { glassBarStyle, glassMenuMacos, glassMenuStyle, glassMenuWindows, glassPanelStyle, glassPopoverStyle, isDark, isGlass } from "../lib/glass";
 import { subsonicErrorKey } from "../lib/subsonic";
 import { sheetBottomClass } from "../lib/system-bars";
 import type { ServerConfig } from "../lib/types";
@@ -163,6 +163,8 @@ function Choice<T extends string | number>(props: {
       offset={4}
       popupClass={`min-w-48 rounded-(--radius) border border-border bg-popover p-1 shadow-lg ${sheetBottomClass}`}
       popupStyle={glassMenuStyle()}
+      popupWindows={glassMenuWindows()}
+      popupMacos={glassMenuMacos()}
       listClass="gap-0.5"
       itemClass="group cursor-pointer rounded-md px-3 py-2.5 focus:bg-accent selected:bg-primary/15"
       renderItem={(item) => (

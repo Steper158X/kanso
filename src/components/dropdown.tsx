@@ -1,6 +1,6 @@
 import { View, Text, type JSX } from "nsh";
 import { ContextMenu, Menu, MenuItem, MenuSeparator, Submenu } from "nsh/base";
-import { glassMenuStyle } from "../lib/glass";
+import { glassMenuMacos, glassMenuStyle, glassMenuWindows } from "../lib/glass";
 import { sheetBottomClass } from "../lib/system-bars";
 import { Icon, type IconName } from "./icon";
 
@@ -122,6 +122,8 @@ export function Dropdown(props: {
         margin={8}
         popupClass={POPUP}
         popupStyle={glassMenuStyle()}
+        popupWindows={glassMenuWindows()}
+        popupMacos={glassMenuMacos()}
         popupStartingClass={POPUP_START}
         popupEndingClass={POPUP_END}
       >
@@ -146,6 +148,8 @@ export function ContextDropdown(props: {
       margin={8}
       popupClass={POPUP}
       popupStyle={glassMenuStyle()}
+      popupWindows={glassMenuWindows()}
+      popupMacos={glassMenuMacos()}
       popupStartingClass={POPUP_START}
       popupEndingClass={POPUP_END}
     >
