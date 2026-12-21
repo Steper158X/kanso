@@ -48,6 +48,7 @@ export const en = {
   "action.startRadio": "Start track radio",
   "action.songInfo": "Song info",
   "action.artistInfo": "Artist info",
+  "action.albumInfo": "Album info",
   "action.rate": "Rating",
   "rating.stars": "{count} stars",
   "rating.oneStar": "1 star",
@@ -62,6 +63,7 @@ export const en = {
   "info.disc": "Disc",
   "info.year": "Year",
   "info.genre": "Genre",
+  "info.songs": "Songs",
   "info.duration": "Duration",
   "info.format": "Format",
   "info.bitRate": "Bit rate",
@@ -199,6 +201,7 @@ export const en = {
   "album.disc": "Disc {n}",
   "album.discCount": "{count} discs",
   "album.playCount": "{count} plays",
+  "album.noSongs": "This album has no songs",
   "action.goToArtist": "Go to artist",
 
   "playlists.title": "Playlists",
@@ -687,6 +690,7 @@ export const en = {
 
   "share.title": "Share song",
   "share.artistTitle": "Share artist",
+  "share.albumTitle": "Share album",
   "share.expiration": "Expiration",
   "share.expirationHint": "Leave empty to use the server's default expiration.",
   "share.expirationPast": "Pick a time in the future.",

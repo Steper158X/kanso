@@ -1,6 +1,7 @@
 import { platform, Scroll, signal, Text, View, type JSX, type ScrollRef } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Radio } from "nsh/base";
+import { AlbumContextMenu } from "./album-menu";
 import { ArtistContextMenu } from "./artist-menu";
 import { Button } from "./button";
 import { t, type MessageKey } from "../i18n";
@@ -72,9 +73,10 @@ export const pageInsetClass = () => (pageWide() ? "px-8" : "px-4");
 /** For a list of rows that pad themselves by 8 (tracks, albums, artists): their text lines up with the page title's. */
 export const rowInsetClass = () => (pageWide() ? "px-6" : "px-2");
 
-/** An album in a vertical list. */
+/** An album in a vertical list; a right click or long press opens its menu. */
 export function AlbumRow(props: { album: Album; subtitle?: string }) {
   return (
+    <AlbumContextMenu album={props.album}>
     <Button
       testID={`album-${props.album.id}`}
       class="flex-row items-center gap-3 rounded-(--radius) p-2 active:bg-muted"
@@ -88,10 +90,11 @@ export function AlbumRow(props: { album: Album; subtitle?: string }) {
         </Text>
       </View>
     </Button>
+    </AlbumContextMenu>
   );
 }
 
-/** An album as a tile, for a row that scrolls sideways. */
+/** An album as a tile, for a row that scrolls sideways or a grid; a right click or long press opens its menu. */
 export function AlbumTile(props: {
   album: Album;
   testPrefix?: string;
@@ -115,6 +118,7 @@ export function AlbumTile(props: {
   }
   const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
   return (
+    <AlbumContextMenu album={props.album}>
     <View
       testID={`${props.testPrefix ?? ""}album-${props.album.id}`}
       role="button"
@@ -224,6 +228,7 @@ export function AlbumTile(props: {
         <Text class="line-clamp-1 text-xs text-muted-foreground">{props.album.artist ?? ""}</Text>
       </View>
     </View>
+    </AlbumContextMenu>
   );
 }
 

@@ -50,6 +50,7 @@ export const de: PartialMessages = {
   "action.startRadio": "Song-Radio starten",
   "action.songInfo": "Song-Infos",
   "action.artistInfo": "Künstler-Infos",
+  "action.albumInfo": "Albuminfo",
   "action.rate": "Bewertung",
   "rating.stars": "{count} Sterne",
   "rating.oneStar": "1 Stern",
@@ -64,6 +65,7 @@ export const de: PartialMessages = {
   "info.disc": "CD",
   "info.year": "Jahr",
   "info.genre": "Genre",
+  "info.songs": "Titel",
   "info.duration": "Dauer",
   "info.format": "Format",
   "info.bitRate": "Bitrate",
@@ -201,6 +203,7 @@ export const de: PartialMessages = {
   "album.disc": "CD {n}",
   "album.discCount": "{count} CDs",
   "album.playCount": "{count} Wiedergaben",
+  "album.noSongs": "Dieses Album hat keine Titel",
   "action.goToArtist": "Zum Künstler",
 
   "playlists.title": "Playlists",
@@ -683,6 +686,7 @@ export const de: PartialMessages = {
 
   "share.title": "Song teilen",
   "share.artistTitle": "Künstler teilen",
+  "share.albumTitle": "Album teilen",
   "share.expiration": "Ablauf",
   "share.expirationHint": "Leer lassen, um den Standardablauf des Servers zu verwenden.",
   "share.expirationPast": "Wähle einen Zeitpunkt in der Zukunft.",

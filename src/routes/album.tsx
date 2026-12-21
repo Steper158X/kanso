@@ -1,6 +1,7 @@
 import { effect, Image, List, resource, signal, Text, View, windowSize, type JSX } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Dialog } from "nsh/base";
+import { albumRating, albumStarred, noteAlbumChange } from "../components/album-menu";
 import { Button } from "../components/button";
 import { Cover, coverSource } from "../components/cover";
 import { Dropdown } from "../components/dropdown";
@@ -65,8 +66,11 @@ function AlbumActions(props: { album: Album; songs: Song[] }) {
     <View class="flex-row items-center gap-1">
       <FavoriteButton
         testID="album-star"
-        starred={!!props.album.starred}
-        onChange={(next) => (next ? client().star(props.album.id, "albumId") : client().unstar(props.album.id, "albumId"))}
+        starred={albumStarred(props.album)}
+        onChange={async (next) => {
+          await (next ? client().star(props.album.id, "albumId") : client().unstar(props.album.id, "albumId"));
+          noteAlbumChange(props.album.id, { starred: next });
+        }}
       />
       <If when={downloads.available()}>
         <ActionIcon
@@ -100,7 +104,14 @@ function AlbumActions(props: { album: Album; songs: Song[] }) {
         <Icon name="Ellipsis" size={18} color="foreground" />
       </Dropdown>
       <View class="mx-3 h-6 w-px bg-border" />
-      <RatingStars testID="album-rating" rating={props.album.userRating ?? 0} onRate={(value) => client().setRating(props.album.id, value)} />
+      <RatingStars
+        testID="album-rating"
+        rating={albumRating(props.album)}
+        onRate={async (value) => {
+          await client().setRating(props.album.id, value);
+          noteAlbumChange(props.album.id, { rating: value });
+        }}
+      />
     </View>
   );
 }

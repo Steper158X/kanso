@@ -50,6 +50,7 @@ export const zh: PartialMessages = {
   "action.startRadio": "开启单曲电台",
   "action.songInfo": "歌曲信息",
   "action.artistInfo": "艺人信息",
+  "action.albumInfo": "专辑信息",
   "action.rate": "评分",
   "rating.stars": "{count} 星",
   "rating.oneStar": "1 星",
@@ -64,6 +65,7 @@ export const zh: PartialMessages = {
   "info.disc": "碟片",
   "info.year": "年份",
   "info.genre": "流派",
+  "info.songs": "歌曲数",
   "info.duration": "时长",
   "info.format": "格式",
   "info.bitRate": "比特率",
@@ -200,6 +202,7 @@ export const zh: PartialMessages = {
   "album.disc": "碟片 {n}",
   "album.discCount": "{count} 张碟片",
   "album.playCount": "播放 {count} 次",
+  "album.noSongs": "此专辑没有歌曲",
   "action.goToArtist": "前往艺人",
 
   "playlists.title": "歌单",
@@ -670,6 +673,7 @@ export const zh: PartialMessages = {
 
   "share.title": "分享歌曲",
   "share.artistTitle": "分享艺人",
+  "share.albumTitle": "分享专辑",
   "share.expiration": "有效期",
   "share.expirationHint": "留空则使用服务器默认有效期。",
   "share.expirationPast": "请选择一个未来的时间。",

@@ -50,6 +50,7 @@ export const es: PartialMessages = {
   "action.startRadio": "Iniciar radio de la canción",
   "action.songInfo": "Información de la canción",
   "action.artistInfo": "Información del artista",
+  "action.albumInfo": "Información del álbum",
   "action.rate": "Valoración",
   "rating.stars": "{count} estrellas",
   "rating.oneStar": "1 estrella",
@@ -64,6 +65,7 @@ export const es: PartialMessages = {
   "info.disc": "Disco",
   "info.year": "Año",
   "info.genre": "Género",
+  "info.songs": "Canciones",
   "info.duration": "Duración",
   "info.format": "Formato",
   "info.bitRate": "Tasa de bits",
@@ -201,6 +203,7 @@ export const es: PartialMessages = {
   "album.disc": "Disco {n}",
   "album.discCount": "{count} discos",
   "album.playCount": "{count} reproducciones",
+  "album.noSongs": "Este álbum no tiene canciones",
   "action.goToArtist": "Ir al artista",
 
   "playlists.title": "Listas",
@@ -683,6 +686,7 @@ export const es: PartialMessages = {
 
   "share.title": "Compartir canción",
   "share.artistTitle": "Compartir artista",
+  "share.albumTitle": "Compartir álbum",
   "share.expiration": "Caducidad",
   "share.expirationHint": "Déjalo vacío para usar la caducidad predeterminada del servidor.",
   "share.expirationPast": "Elige una fecha futura.",
