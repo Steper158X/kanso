@@ -1,6 +1,5 @@
 import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
 import { t } from "../i18n";
-import { loadArtistInfo } from "../lib/artist-info";
 import type { SubsonicClient } from "../lib/subsonic";
 import type { Artist, Song } from "../lib/types";
 import { openArtist } from "../navigation";
@@ -74,7 +73,7 @@ export async function rateArtist(artist: Artist, rating: number) {
 export const noteArtistChange = patchArtist;
 
 const infoArtist = signal<Artist | null>(null);
-/** Shows the artist's album and song counts and the start of its biography. */
+/** Shows the artist's album and song counts. */
 export const openArtistInfo = (artist: Artist) => infoArtist.set(artist);
 
 const item = (
@@ -221,11 +220,8 @@ function ArtistInfoDialog() {
     async (artist) => {
       const client = servers.client();
       if (!client) return null;
-      const [page, info] = await Promise.all([
-        client.getArtist(artist.id).catch(() => null),
-        loadArtistInfo(client, artist.id).catch(() => null),
-      ]);
-      return { albums: page?.albums ?? null, biography: info?.biography ?? null };
+      const page = await client.getArtist(artist.id).catch(() => null);
+      return { albums: page?.albums ?? null };
     },
   );
   const artist = () => infoArtist();
@@ -249,11 +245,6 @@ function ArtistInfoDialog() {
       </View>
       <Scroll class="shrink" contentClass="gap-4">
         <InfoList rows={rows()} />
-        <If when={details()?.biography}>
-          <Text testID="artist-info-bio" class="line-clamp-6 text-sm leading-6 text-popover-foreground">
-            {details()!.biography!.text}
-          </Text>
-        </If>
         <If when={details.loading()}>
           <Text class="text-xs text-muted-foreground">{t("common.loading")}</Text>
         </If>
