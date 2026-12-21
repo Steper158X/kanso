@@ -47,6 +47,7 @@ export const en = {
   "action.goToAlbum": "Go to album",
   "action.startRadio": "Start track radio",
   "action.songInfo": "Song info",
+  "action.artistInfo": "Artist info",
   "action.rate": "Rating",
   "rating.stars": "{count} stars",
   "rating.oneStar": "1 star",
@@ -186,6 +187,9 @@ export const en = {
   "artists.albums": "Albums",
   "artists.topSongs": "Top songs",
   "artists.rate": "Rate this artist",
+  "artists.openPage": "Open artist page",
+  "artists.noSongs": "This artist has no songs",
+  "artists.songs": "Songs",
 
   "album.playAll": "Play all",
   "album.shufflePlay": "Shuffle",
@@ -682,6 +686,7 @@ export const en = {
   "toast.queueCleared": "Queue cleared",
 
   "share.title": "Share song",
+  "share.artistTitle": "Share artist",
   "share.expiration": "Expiration",
   "share.expirationHint": "Leave empty to use the server's default expiration.",
   "share.expirationPast": "Pick a time in the future.",

@@ -49,6 +49,7 @@ export const zh: PartialMessages = {
   "action.goToAlbum": "前往专辑",
   "action.startRadio": "开启单曲电台",
   "action.songInfo": "歌曲信息",
+  "action.artistInfo": "艺人信息",
   "action.rate": "评分",
   "rating.stars": "{count} 星",
   "rating.oneStar": "1 星",
@@ -187,6 +188,9 @@ export const zh: PartialMessages = {
   "artists.albums": "专辑",
   "artists.topSongs": "热门歌曲",
   "artists.rate": "为此艺人评分",
+  "artists.openPage": "打开艺人页面",
+  "artists.noSongs": "该艺人没有歌曲",
+  "artists.songs": "歌曲",
 
   "album.playAll": "全部播放",
   "album.shufflePlay": "随机播放",
@@ -665,6 +669,7 @@ export const zh: PartialMessages = {
   "toast.queueCleared": "队列已清空",
 
   "share.title": "分享歌曲",
+  "share.artistTitle": "分享艺人",
   "share.expiration": "有效期",
   "share.expirationHint": "留空则使用服务器默认有效期。",
   "share.expirationPast": "请选择一个未来的时间。",

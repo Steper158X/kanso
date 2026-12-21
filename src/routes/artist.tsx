@@ -1,4 +1,5 @@
 import { openUrl, resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { artistMenu, ArtistMenuButton, artistRating, artistStarred, noteArtistChange } from "../components/artist-menu";
 import { Button } from "../components/button";
 import { AlbumTile, ErrorState, Loading, pageInsetClass, pageWide, Section, Shelf } from "../components/common";
 import { Cover } from "../components/cover";
@@ -59,22 +60,39 @@ function ArtistBiography(props: { biography: Biography }) {
   );
 }
 
-/** The artist's heart and 1–5 stars, as on an album page. */
+/** Play, more, and the artist's heart and 1–5 stars, as on an album page. */
 function ArtistActions(props: { artist: Artist }) {
   const client = useConnectedClient();
+  const menu = artistMenu(props);
   return (
-    <View testID="artist-actions" class="-ml-2 flex-row items-center gap-1">
+    <View testID="artist-actions" class="mt-1 flex-row flex-wrap items-center gap-1">
+      <Button
+        testID="artist-play"
+        busy={menu.busy()}
+        class="mr-1 flex-row items-center gap-2 rounded-full bg-primary px-5 py-2 hover:bg-primary/90 active:bg-primary/80"
+        onPress={() => menu.select("play")}
+      >
+        <Icon name="Play" size={15} filled color="primary-foreground" />
+        <Text class="font-semibold text-primary-foreground">{t("action.play")}</Text>
+      </Button>
+      <ArtistMenuButton artist={props.artist} menu={menu} />
       <FavoriteButton
         testID="artist-star"
-        starred={!!props.artist.starred}
-        onChange={(next) => (next ? client().star(props.artist.id, "artistId") : client().unstar(props.artist.id, "artistId"))}
+        starred={artistStarred(props.artist)}
+        onChange={async (next) => {
+          await (next ? client().star(props.artist.id, "artistId") : client().unstar(props.artist.id, "artistId"));
+          noteArtistChange(props.artist.id, { starred: next });
+        }}
       />
       <RatingStars
         testID="artist-rating"
         label={t("artists.rate")}
-        rating={props.artist.userRating ?? 0}
+        rating={artistRating(props.artist)}
         refusedKind="artist"
-        onRate={(value) => client().setRating(props.artist.id, value)}
+        onRate={async (value) => {
+          await client().setRating(props.artist.id, value);
+          noteArtistChange(props.artist.id, { rating: value });
+        }}
       />
     </View>
   );

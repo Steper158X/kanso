@@ -1117,3 +1117,142 @@ test("starred artists are listed in Favorites", async () => {
   await app.press("id:favorites-tab >> text:Artists");
   await app.waitFor("id:artist-ar1");
 });
+
+const artistMenuRoutes = {
+  "GET https://music.test/rest/getArtist?*": ok({
+    artist: {
+      id: "ar1",
+      name: "Kanso Band",
+      userRating: 2,
+      album: [
+        { id: "al1", name: "Blue Album", artist: "Kanso Band", songCount: 2 },
+        { id: "al2", name: "Red Album", artist: "Kanso Band", songCount: 1 },
+      ],
+    },
+  }),
+  "GET https://music.test/rest/getAlbum?*id=al1*": ok({ album: { id: "al1", name: "Blue Album", song: [song, song2] } }),
+  "GET https://music.test/rest/getAlbum?*id=al2*": ok({
+    album: { id: "al2", name: "Red Album", song: [{ ...song, id: "s3", title: "Third Song", albumId: "al2" }] },
+  }),
+  "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
+  "GET https://music.test/rest/getArtistInfo2?*": ok({ artistInfo2: { biography: "Kanso Band make quiet records." } }),
+  "GET https://music.test/rest/unstar*": ok(),
+};
+
+async function searchArtists(app: Awaited<ReturnType<typeof connect>>) {
+  await app.press("id:tab-search");
+  await app.type("id:search-input", "first");
+  await app.waitFor("id:song-s1");
+  await app.press("id:search-tab-artists");
+  await app.waitFor("id:artist-ar1");
+}
+
+const opened = (app: Awaited<ReturnType<typeof connect>>, id: string) =>
+  app.audio().some((call) => call.command === "open" && String(call.src).includes(`id=${id}`));
+
+test("an artist's right-click menu plays, queues, favorites and rates the artist", async () => {
+  const app = await connect("windows", {}, artistMenuRoutes);
+  await searchArtists(app);
+
+  // Play loads every album of the artist and starts from the first song.
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Play");
+  await app.waitUntil(() => opened(app, "s1"));
+  expect(app.requests().some(({ url }) => url.includes("/rest/getAlbum?") && url.includes("id=al2"))).toBe(true);
+
+  await app.rightClick("id:artist-ar1");
+  expect(app.shows("text:Shuffle")).toBe(true);
+  expect(app.shows("text:Play next")).toBe(true);
+  await app.press("text:Add to queue");
+  await app.waitUntil(() => app.requests().filter(({ url }) => url.includes("/rest/getAlbum?") && url.includes("id=al2")).length === 2);
+
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Add to favorites");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/star?") && url.includes("artistId=ar1")));
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Remove from favorites");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/unstar?") && url.includes("artistId=ar1")));
+
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Rating");
+  await app.press("text:4 stars");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("id=ar1") && url.includes("rating=4")));
+
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Add to playlist");
+  await app.waitFor("id:add-to-p1");
+  await app.press("id:add-to-p1");
+  await app.waitUntil(() =>
+    app.requests().some((request) => request.url.includes("updatePlaylist") && `${request.url}${request.body ?? ""}`.includes("s3")),
+  );
+});
+
+test("an artist's menu shows info and shares all of the artist's albums", async () => {
+  const app = await connect("windows", {}, artistMenuRoutes);
+  await searchArtists(app);
+
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Artist info");
+  await app.waitFor("id:artist-info-bio");
+  expect(app.texts()).toContain("Kanso Band make quiet records.");
+  // Two albums with three songs between them.
+  expect(app.texts()).toContain("2");
+  expect(app.texts()).toContain("3");
+  await app.press("id:artist-info-open");
+  await app.waitFor("id:artist-star");
+  expect(app.shows("id:artist-info-bio")).toBe(false);
+  await app.press("id:artist-rating-4");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("rating=4")));
+
+  // The similar-artists shelf, the page's own "more" button and every other artist card share one menu.
+  await app.press("id:artist-menu");
+  await app.press("text:Share");
+  await app.waitFor("id:share-create");
+  expect(app.shows("text:Share artist")).toBe(true);
+});
+
+test("an artist's menu heart turns back when the server fails", async () => {
+  const app = await connect("windows", {}, { ...artistMenuRoutes, "GET https://music.test/rest/star*": { status: 500 } });
+  await searchArtists(app);
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Add to favorites");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/star?") && url.includes("artistId=ar1")));
+  // The error toast shows once the heart has turned back.
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Something went wrong")));
+  await app.rightClick("id:artist-ar1");
+  await app.waitFor("text:Add to favorites");
+  expect(app.shows("text:Remove from favorites")).toBe(false);
+});
+
+test("an artist's menu hides Rating once the server refuses to rate artists", async () => {
+  const app = await connect("windows", {}, {
+    ...artistMenuRoutes,
+    "GET https://music.test/rest/setRating*": {
+      body: { "subsonic-response": { status: "failed", version: "1.16.1", error: { code: 0, message: "Not supported" } } },
+    },
+  });
+  await searchArtists(app);
+  await app.rightClick("id:artist-ar1");
+  await app.press("text:Rating");
+  await app.press("text:3 stars");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("setRating") && url.includes("rating=3")));
+  await app.rightClick("id:artist-ar1");
+  await app.waitFor("text:Add to favorites");
+  expect(app.shows("text:Rating")).toBe(false);
+});
+
+test("the artist page plays the artist and opens the same menu from its more button", async () => {
+  const app = await connect("windows", {}, artistMenuRoutes);
+  await searchArtists(app);
+  await app.press("id:artist-ar1");
+  await app.waitFor("id:artist-play");
+  await app.press("id:artist-play");
+  await app.waitUntil(() => opened(app, "s1"));
+  expect(app.requests().some(({ url }) => url.includes("/rest/getAlbum?") && url.includes("id=al2"))).toBe(true);
+
+  await app.press("id:artist-menu");
+  await app.press("text:Add to favorites");
+  await app.waitUntil(() => app.requests().some(({ url }) => url.includes("/rest/star?") && url.includes("artistId=ar1")));
+  // The page's own heart follows the menu.
+  await app.waitUntil(() => app.accessibility("id:artist-star")?.selected === true);
+});

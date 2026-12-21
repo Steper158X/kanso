@@ -13,14 +13,18 @@ import { Cover } from "./cover";
 import { PopupDialog } from "./title-bar";
 
 const infoSong = signal<Song | null>(null);
-const shareSong = signal<Song | null>(null);
+/** What the share dialog makes a link to: song, album or playlist ids, named by `name` under `title`. */
+type ShareTarget = { ids: string[]; name: string; title: MessageKey };
+const shareTarget = signal<ShareTarget | null>(null);
 
 /** Shows every field the server has for `song`. */
 export const openSongInfo = (song: Song) => infoSong.set(song);
 /** Makes a public link to `song` (Subsonic `createShare`). */
-export const openShare = (song: Song) => shareSong.set(song);
+export const openShare = (song: Song) => shareTarget.set({ ids: [song.id], name: song.title, title: "share.title" });
+/** Makes a public link to several items at once (an artist's albums). */
+export const openShareItems = (target: ShareTarget) => shareTarget.set(target);
 
-function Sheet(props: { testID: string; open: boolean; title: string; onClose: () => void; children: JSX.Element }) {
+export function Sheet(props: { testID: string; open: boolean; title: string; onClose: () => void; children: JSX.Element }) {
   return (
     <PopupDialog
       testID={props.testID}
@@ -41,7 +45,7 @@ function Sheet(props: { testID: string; open: boolean; title: string; onClose: (
   );
 }
 
-function InfoList(props: { rows: InfoRow[] }) {
+export function InfoList(props: { rows: InfoRow[] }) {
   return (
     <View class="gap-1.5">
       <Each of={props.rows}>
@@ -107,7 +111,7 @@ function ShareDialog() {
   const copied = signal(false);
 
   function close() {
-    shareSong.set(null);
+    shareTarget.set(null);
     preset.set("default");
     description.set("");
     downloadable.set(false);
@@ -117,15 +121,15 @@ function ShareDialog() {
   }
 
   async function create() {
-    const song = shareSong();
+    const target = shareTarget();
     const client = servers.client();
-    if (!song || !client || busy()) return;
+    if (!target || !client || busy()) return;
     busy.set(true);
     error.set("");
     try {
       const days = PRESET_DAYS[preset()];
       link.set(
-        await client.createShare([song.id], {
+        await client.createShare(target.ids, {
           description: description().trim() || undefined,
           expires: days ? new Date(Date.now() + days * 86_400_000) : null,
           downloadable: downloadable(),
@@ -139,8 +143,8 @@ function ShareDialog() {
   }
 
   return (
-    <Sheet testID="share" open={Boolean(shareSong())} title={t("share.title")} onClose={close}>
-      <Text class="line-clamp-1 text-sm text-muted-foreground">{shareSong()?.title ?? ""}</Text>
+    <Sheet testID="share" open={Boolean(shareTarget())} title={t(shareTarget()?.title ?? "share.title")} onClose={close}>
+      <Text class="line-clamp-1 text-sm text-muted-foreground">{shareTarget()?.name ?? ""}</Text>
       <If
         when={link()}
         else={
