@@ -1367,7 +1367,8 @@ test("album tiles on the home page open the same menu", async () => {
   const app = await connect("windows", {}, {
     ...albumMenuRoutes,
     "GET https://music.test/rest/getAlbumList2*": ok({ albumList2: { album: [blue] } }),
-    "GET https://music.test/rest/getStarred2*": ok({ starred2: { song: [], album: [{ ...blue, starred: "2026-12-01T00:00:00Z" }], artist: [] } }),
+    "GET https://music.test/rest/getArtist?*": ok({ artist: { id: "ar1", name: "Kanso Band", album: [blue] } }),
+    "GET https://music.test/rest/getTopSongs?*": ok({ topSongs: { song: [song] } }),
   });
   await app.press("id:tab-home");
   await app.waitFor("id:newest-album-al1");
