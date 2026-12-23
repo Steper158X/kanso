@@ -23,6 +23,8 @@ use std::sync::{
 
 use nsh_core::{JsonValue, fake::Fake, prelude::*};
 
+// Android takes only the headroom: its own equalizer filters.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 mod dsp;
 
 #[cfg(target_os = "android")]

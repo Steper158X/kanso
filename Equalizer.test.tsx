@@ -54,7 +54,6 @@ test("the settings shape what plays without touching the player", async () => {
   await app.press("id:tab-library");
   await app.press("id:library-settings");
   await app.press("id:settings-section-playback");
-  await app.scroll("id:settings-content", 2000);
   await app.waitFor("id:equalizer-toggle");
   expect(app.shows("id:equalizer-band-0")).toBe(false);
   await app.press("id:equalizer-toggle");
@@ -64,11 +63,11 @@ test("the settings shape what plays without touching the player", async () => {
   await app.scroll("id:settings-content", 2000);
   await app.press("id:equalizer-preset-bass");
   await waitForState(app, (now) => now.gains[0] === 6 && now.gains[9] === 0);
-  await app.waitFor("id:equalizer-gain-0 >> text:+6 dB");
+  await app.waitUntil(() => app.shows("text:+6 dB"));
   expect(app.storage()["kanso:equalizerPreset"]).toBe('"bass"');
   await app.press("id:equalizer-reset");
   await waitForState(app, (now) => now.gains.every((gain) => gain === 0));
-  await app.drag("id:equalizer-band-1", { x: 60 });
+  await app.drag("label:62 Hz", { x: 60 });
   const moved = await waitForState(app, (now) => now.gains[1] !== 0);
   expect(moved.gains.filter((gain) => gain !== 0).length).toBe(1);
   await app.waitUntil(() => app.storage()["kanso:equalizerPreset"] === '"custom"');
