@@ -77,4 +77,5 @@ jobs:
 
       - name: Test the equalizer's native code
         working-directory: ext/kanso-native
-        run: xvfb-run -a cargo test --locked equalizer -- --include-ignored
+        run: |
+          GST_DEBUG=3 xvfb-run -a cargo test --locked equalizer -- --include-ignored --nocapture --test-threads=1

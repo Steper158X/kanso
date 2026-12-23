@@ -390,8 +390,18 @@ mod tests {
             assert!(!pipeline.is_null());
             state(pipeline, 4);
             meanwhile();
-            // The end or an error, within 20 seconds.
-            let message = wait(bus(pipeline), 20_000_000_000, 1 | 2);
+            // DIAG
+            let kind_name: unsafe extern "C" fn(c_uint) -> *const c_char = symbol(GST, c"gst_message_type_get_name");
+            let bus_of = bus(pipeline);
+            let begun = Instant::now();
+            let mut message = null_mut();
+            while begun.elapsed() < Duration::from_secs(8) {
+                let next = wait(bus_of, 500_000_000, u32::MAX);
+                if next.is_null() { continue; }
+                let kind = *next.cast::<u8>().add(64).cast::<c_uint>();
+                eprintln!("DIAG {player} {:?} {:?}", begun.elapsed(), CStr::from_ptr(kind_name(kind)));
+                if kind & 3 != 0 { message = next; break; }
+            }
             assert!(!message.is_null(), "{player} did not end");
             state(pipeline, 1);
             (api().unwrap().gst_object_unref)(pipeline);
@@ -444,7 +454,7 @@ mod tests {
         let _curve = CURVE_TEST.lock().unwrap_or_else(|e| e.into_inner());
         assert!(install());
         let source = folder().join("gtk.wav");
-        wav(&source, 5);
+        wav(&source, 3);
         let path = std::ffi::CString::new(source.to_str().unwrap()).unwrap();
         set_curve(true, &[-12.0; 10]);
         FILTERED.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -454,6 +464,7 @@ mod tests {
             let file: unsafe extern "C" fn(*const c_char) -> Ptr = symbol(GTK, c"gtk_media_file_new_for_filename");
             let start: unsafe extern "C" fn(Ptr) = symbol(GTK, c"gtk_media_stream_play");
             let at: unsafe extern "C" fn(Ptr) -> i64 = symbol(GTK, c"gtk_media_stream_get_timestamp");
+            let ended: unsafe extern "C" fn(Ptr) -> c_int = symbol(GTK, c"gtk_media_stream_get_ended");
             let turn: unsafe extern "C" fn(Ptr, c_int) -> c_int = symbol("libglib-2.0.so.0", c"g_main_context_iteration");
             assert_ne!(init(), 0, "a display");
             let stream = file(path.as_ptr());
@@ -464,6 +475,12 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
             assert!(at(stream) >= 1_000_000, "it plays: {} µs", at(stream));
+            // To its end, where nsh goes on to the next song.
+            while begun.elapsed() < Duration::from_secs(20) && ended(stream) == 0 {
+                turn(null_mut(), 0);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_ne!(ended(stream), 0, "it ends");
         }
         set_curve(false, &[]);
         assert!(FILTERED.load(std::sync::atomic::Ordering::Relaxed) > 0, "nothing went through the filter");
