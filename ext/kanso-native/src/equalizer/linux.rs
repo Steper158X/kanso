@@ -375,7 +375,7 @@ mod tests {
     fn play(player: &str, source: &Path, real_time: bool, meanwhile: impl FnOnce()) -> Vec<i16> {
         let out = source.with_extension(format!("{player}.raw"));
         let line = format!(
-            "{player} uri=file://{} audio-sink=\"identity sync={real_time} ! audioconvert dithering=none ! audio/x-raw,format=S16LE ! filesink location={}\"",
+            "{player} uri=file://{} audio-sink=\"audioconvert dithering=none ! audio/x-raw,format=S16LE ! filesink sync={real_time} location={}\"",
             source.display(),
             out.display(),
         );
@@ -390,18 +390,8 @@ mod tests {
             assert!(!pipeline.is_null());
             state(pipeline, 4);
             meanwhile();
-            // DIAG
-            let kind_name: unsafe extern "C" fn(c_uint) -> *const c_char = symbol(GST, c"gst_message_type_get_name");
-            let bus_of = bus(pipeline);
-            let begun = Instant::now();
-            let mut message = null_mut();
-            while begun.elapsed() < Duration::from_secs(8) {
-                let next = wait(bus_of, 500_000_000, u32::MAX);
-                if next.is_null() { continue; }
-                let kind = *next.cast::<u8>().add(64).cast::<c_uint>();
-                eprintln!("DIAG {player} {:?} {:?}", begun.elapsed(), CStr::from_ptr(kind_name(kind)));
-                if kind & 3 != 0 { message = next; break; }
-            }
+            // The end or an error, within 20 seconds.
+            let message = wait(bus(pipeline), 20_000_000_000, 1 | 2);
             assert!(!message.is_null(), "{player} did not end");
             state(pipeline, 1);
             (api().unwrap().gst_object_unref)(pipeline);

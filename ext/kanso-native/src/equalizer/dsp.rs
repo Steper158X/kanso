@@ -29,7 +29,8 @@ pub(crate) enum Sample {
     S16,
     /// Three bytes.
     S24,
-    /// The low three bytes of four.
+    /// The low three bytes of four (GStreamer's `S24_32LE`).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     S24In32,
     S32,
     F32,
