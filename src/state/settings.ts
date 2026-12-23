@@ -63,6 +63,10 @@ export type LyricsMode = "static" | "line" | "karaoke";
 export const LYRICS_MODES: readonly LyricsMode[] = ["static", "line", "karaoke"];
 /** Blur of synced lyric lines around the one being sung. */
 export type LyricsBlur = "off" | "soft" | "strong";
+export const EQUALIZER_PRESET_IDS = [
+  "flat", "bass", "treble", "vocal", "rock", "pop", "jazz", "classical", "electronic", "custom",
+] as const;
+export type EqualizerPreset = (typeof EQUALIZER_PRESET_IDS)[number];
 /** How the albums page loads more: numbered pages, or appending on scroll. */
 export type AlbumPaging = "pages" | "scroll";
 /** Which releases the updater offers: full releases only, or pre-releases too. */
@@ -112,6 +116,10 @@ const clamped =
 
 const text: Parse<string> = (saved, fallback) => (typeof saved === "string" ? saved : fallback);
 
+/** A saved list of numbers, or the fallback when any of it is garbled. */
+const numbers: Parse<number[]> = (saved, fallback) =>
+  Array.isArray(saved) && saved.every((value) => typeof value === "number" && Number.isFinite(value)) ? saved : fallback;
+
 // --------------------------------------------------------------- registry
 
 interface Setting<T> {
@@ -154,6 +162,10 @@ export const discordPresence = setting("discordPresence", false, optIn);
 export const discordCover = setting("discordCover", false, optIn);
 export const maxBitRate = setting("maxBitRate", 0, number);
 export const streamFormat = setting<StreamFormat>("streamFormat", "raw", oneOf(["raw", "mp3", "aac", "opus", "flac"] as const));
+export const equalizerEnabled = setting("equalizer", false, optIn);
+export const equalizerPreset = setting<EqualizerPreset>("equalizerPreset", "flat", oneOf(EQUALIZER_PRESET_IDS));
+/** The user's own curve: a gain in dB for each of the device's bands. */
+export const equalizerCustom = setting<number[]>("equalizerCustom", [], numbers);
 let fontSans: string | null = null;
 let fontRequest = 0;
 const applyLook = () => setTheme(buildTheme(ACCENT_HUES[accent()], fontSans, uiStyle(), isMonoAccent()));

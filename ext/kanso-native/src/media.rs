@@ -268,7 +268,7 @@ mod win {
 }
 
 #[cfg(target_os = "android")]
-mod android;
+pub(crate) mod android;
 
 enum Backend {
     #[cfg(any(target_os = "windows", target_os = "linux"))]

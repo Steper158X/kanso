@@ -49,6 +49,7 @@ import { HomePage, homeRefreshing, refreshHome } from "./routes/home";
 import { SetupPage } from "./routes/setup";
 import { useCoverCache } from "./state/cover-cache";
 import { useDownloads } from "./state/downloads";
+import { initEqualizer } from "./state/equalizer";
 import { useServers } from "./state/servers";
 import { coverSource } from "./components/cover";
 import { initSettings, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
@@ -65,6 +66,8 @@ let booting: Promise<void> | undefined;
 function boot() {
   booting ??= (async () => {
     await initSettings();
+    // Not waited for: the first song to play does (`player/engine.ts`).
+    void initEqualizer();
     await initI18n();
     installRomanizers();
     await useServers().init();

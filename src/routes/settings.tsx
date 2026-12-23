@@ -6,6 +6,7 @@ import { wideLayout } from "../lib/layout";
 import { Dialog, Input, Select } from "nsh/base";
 import { Button } from "../components/button";
 import { Check, RangeSlider, Toggle } from "../components/controls";
+import { EqualizerPanel } from "../components/equalizer";
 import { Dropdown } from "../components/dropdown";
 import { Icon, type IconName } from "../components/icon";
 import { ServerForm } from "../components/server-form";
@@ -16,6 +17,7 @@ import { sheetBottomClass } from "../lib/system-bars";
 import type { ServerConfig } from "../lib/types";
 import { useCoverCache } from "../state/cover-cache";
 import { useDownloads } from "../state/downloads";
+import { equalizerInfo } from "../state/equalizer";
 import { useServers } from "../state/servers";
 import {
   ACCENT_HUES,
@@ -652,6 +654,19 @@ function PlaybackGroup() {
   );
 }
 
+function PlaybackSection() {
+  return (
+    <>
+      <PlaybackGroup />
+      <If when={equalizerInfo()}>
+        <Group title={t("settings.equalizer")}>
+          <EqualizerPanel />
+        </Group>
+      </If>
+    </>
+  );
+}
+
 /** "D:" for a Windows path, "/" elsewhere: the drive a folder is on. */
 function driveOf(path: string) {
   const letter = /^([a-zA-Z]:)/.exec(path);
@@ -1046,7 +1061,7 @@ function AboutGroup() {
 
 const SECTIONS = [
   { id: "appearance", icon: "Palette", Content: AppearanceGroup },
-  { id: "playback", icon: "Music", Content: PlaybackGroup },
+  { id: "playback", icon: "Music", Content: PlaybackSection },
   { id: "downloads", icon: "Download", Content: DownloadsSection },
   { id: "cache", icon: "HardDrive", Content: CacheSection },
   { id: "lyrics", icon: "MicVocal", Content: LyricsSection },
