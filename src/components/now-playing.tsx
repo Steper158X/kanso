@@ -22,6 +22,7 @@ import { karaokeWords, lyricsDisplay } from "../lib/karaoke";
 import { Cover, coverSource, TiltCover } from "./cover";
 import { Animate, enterFrom } from "./motion";
 import { Icon, type IconName } from "./icon";
+import { EqualizerControl } from "./equalizer";
 import { SleepTimerControl } from "./sleep-timer";
 import { belowTitleBar, TitleBarGap } from "./title-bar";
 import { openArtist } from "../navigation";
@@ -896,6 +897,7 @@ export function NowPlaying() {
               onPress={() => togglePanel("lyrics")}
             />
             <SleepTimerControl />
+            <EqualizerControl />
             <IconButton
               testID="now-playing-queue"
               icon="ListMusic"
@@ -1088,7 +1090,8 @@ export function NowPlayingPane(props: { bottomInset?: number }) {
             </If>
           </View>
 
-          <View class="flex-row justify-end gap-1 px-3 pb-3">
+          <View class="flex-row items-center justify-end gap-1 px-3 pb-3">
+            <EqualizerControl />
             <IconButton
               testID="now-playing-lyrics"
               icon="MicVocal"

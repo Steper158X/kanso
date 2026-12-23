@@ -30,11 +30,15 @@ static SESSION: OnceLock<Option<Session>> = OnceLock::new();
 
 /// The app's own class, through its context's class loader (a native
 /// thread's `FindClass` sees only the system's classes).
-fn load_class<'a>(env: &mut JNIEnv<'a>, context: &JObject<'_>) -> nsh::jni::errors::Result<JObject<'a>> {
+pub(crate) fn load_class<'a>(env: &mut JNIEnv<'a>, name: &str) -> nsh::jni::errors::Result<JObject<'a>> {
+    // The context is the host's: not ours to free.
+    let context = std::mem::ManuallyDrop::new(unsafe {
+        JObject::from_raw(ndk_context::android_context().context().cast())
+    });
     let loader = env
-        .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
+        .call_method(&*context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?
         .l()?;
-    let name = env.new_string(CLASS)?;
+    let name = env.new_string(name)?;
     env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?
         .l()
 }
@@ -44,7 +48,7 @@ fn session() -> Option<&'static Session> {
         .get_or_init(|| {
             let result = with_env(|env| {
                 let context = unsafe { JObject::from_raw(ndk_context::android_context().context().cast()) };
-                let class = load_class(env, &context)?;
+                let class = load_class(env, CLASS)?;
                 let listener = proxy::implement(env, &["java.util.function.Consumer"], |env, method, args| {
                     if method == "accept" && !args.is_null() {
                         let value = env.get_object_array_element(args, 0)?;
