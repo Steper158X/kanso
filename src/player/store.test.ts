@@ -5,7 +5,7 @@ import type { Song } from "../lib/types";
 import { createServersStore } from "../state/servers";
 import type { AudioEngine } from "./engine";
 import { connectMediaControls } from "./media-session";
-import { createPlayer, STATION_RETRY_DELAYS } from "./store";
+import { createPlayer, type Player, STATION_RETRY_DELAYS } from "./store";
 
 const endpoints: string[] = [];
 const radioSongs = (start: number, count: number) =>
@@ -437,4 +437,134 @@ test("a queue from another device goes behind a paused station", async () => {
   expect(player.current()?.id).toBe("s1");
   expect(player.state().position).toBe(30);
   player.dispose();
+});
+
+const ids = (player: Player) => player.state().queue.map((song) => song.id);
+
+test("moving songs in the queue keeps the current one playing and its place", async () => {
+  const { player } = await setup();
+  player.playNow(songs(5), 2);
+  await tick();
+  const engines = FakeEngine.all.length;
+  FakeEngine.last().emit("progress", 30, 200);
+
+  const move = (from: number, to: number, queue: string[], index: number) => {
+    player.moveInQueue(from, to);
+    expect(ids(player)).toEqual(queue);
+    expect(player.state().index).toBe(index);
+    expect(player.current()?.id).toBe("s2");
+  };
+  // Across the current song both ways, on one side of it, and the current song itself.
+  move(0, 4, ["s1", "s2", "s3", "s4", "s0"], 1);
+  move(4, 0, ["s0", "s1", "s2", "s3", "s4"], 2);
+  move(3, 4, ["s0", "s1", "s2", "s4", "s3"], 2);
+  move(0, 1, ["s1", "s0", "s2", "s4", "s3"], 2);
+  move(2, 0, ["s2", "s1", "s0", "s4", "s3"], 0);
+  move(0, 99, ["s1", "s0", "s4", "s3", "s2"], 4);
+  // Nowhere to go or nothing there.
+  move(1, 1, ["s1", "s0", "s4", "s3", "s2"], 4);
+  move(-1, 2, ["s1", "s0", "s4", "s3", "s2"], 4);
+  move(5, 2, ["s1", "s0", "s4", "s3", "s2"], 4);
+
+  expect(FakeEngine.all.length).toBe(engines);
+  expect(FakeEngine.last().playing).toBe(true);
+  expect(player.state()).toMatchObject({ playing: true, position: 30 });
+  player.moveInQueue(4, 0);
+  FakeEngine.last().emit("end");
+  expect(player.current()?.id).toBe("s1");
+  player.dispose();
+});
+
+test("moving works with the same song twice, shuffle and repeat", async () => {
+  const { player } = await setup();
+  const [a, b, c] = songs(3);
+  player.playNow([a, b, a, c], 2);
+  player.moveInQueue(0, 3);
+  expect(ids(player)).toEqual(["s1", "s0", "s2", "s0"]);
+  expect(player.state().index).toBe(1);
+  player.moveInQueue(3, 0);
+  expect(player.state().index).toBe(2);
+
+  player.toggleShuffle();
+  const before = ids(player);
+  const current = player.state().index;
+  player.moveInQueue(before.length - 1, current + 1);
+  expect(ids(player)[current + 1]).toBe(before[before.length - 1]);
+  expect(player.state()).toMatchObject({ shuffle: true, index: current });
+  player.toggleShuffle();
+  expect(player.current()?.id).toBe("s0");
+
+  player.playNow(songs(3), 2);
+  player.cycleRepeat();
+  player.moveInQueue(2, 0);
+  player.moveInQueue(0, 2);
+  FakeEngine.last().emit("end");
+  expect(player.current()?.id).toBe("s0");
+  player.dispose();
+});
+
+test("the queue can be moved behind a radio station", async () => {
+  const { player } = await setup();
+  player.playNow(songs(3), 1);
+  player.playStation({ id: "r", name: "Radio", streamUrl: "https://radio.test/live" });
+  const engine = FakeEngine.last();
+  player.moveInQueue(1, 2);
+  expect(player.state().index).toBe(2);
+  expect(FakeEngine.last()).toBe(engine);
+  expect(player.station()?.id).toBe("r");
+  player.dispose();
+});
+
+test("a moved queue is saved and comes back in its new order", async () => {
+  const { player, servers } = await setup();
+  player.playNow(songs(4), 1);
+  player.moveInQueue(3, 0);
+  player.dispose();
+  const next = createPlayer({ servers, engine: (src, volume) => new FakeEngine(src, volume) });
+  await next.init();
+  expect(ids(next)).toEqual(["s3", "s0", "s1", "s2"]);
+  expect(next.current()?.id).toBe("s1");
+  next.dispose();
+});
+
+test("a song moved or removed while the server is still being reached plays once it answers", async () => {
+  const edits: [(player: Player) => void, string][] = [
+    [(player) => player.moveInQueue(1, 2), "s1"],
+    [(player) => player.moveInQueue(2, 0), "s1"],
+    [(player) => player.removeAt(0), "s1"],
+    [(player) => player.removeAt(1), "s2"],
+  ];
+  for (const [edit, plays] of edits) {
+    FakeEngine.all = [];
+    const first = createServersStore();
+    await first.init();
+    await first.addServer({ name: "", url: "music.test", username: "me", password: "pw", savePassword: true });
+    const player = createPlayer({ servers: first, engine: (src, volume) => new FakeEngine(src, volume) });
+    await player.init();
+    player.playNow(songs(3), 1);
+    player.dispose();
+
+    let answer!: () => void;
+    pingGate = new Promise((resolve) => (answer = resolve));
+    try {
+      const servers = createServersStore();
+      await servers.init();
+      const next = createPlayer({ servers, engine: (src, volume) => new FakeEngine(src, volume) });
+      await next.init();
+      const count = FakeEngine.all.length;
+      next.play();
+      expect(next.state().loading).toBe(true);
+      edit(next);
+      answer();
+      for (let i = 0; i < 5; i++) await tick();
+      expect(next.current()?.id).toBe(plays);
+      expect(FakeEngine.all.length).toBe(count + 1);
+      expect(FakeEngine.last().src).toContain(`id=${plays}`);
+      expect(next.state()).toMatchObject({ loading: false, playing: true, error: null });
+      next.dispose();
+    } finally {
+      pingGate = null;
+      answer();
+    }
+  }
 });
