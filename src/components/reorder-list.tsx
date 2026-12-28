@@ -336,8 +336,8 @@ export function ReorderList<T>(props: ReorderListProps<T>) {
               >
                 <View
                   testID={`${props.rowID}-${row().testKey}`}
-                  class={`flex-1 flex-row items-center gap-3 rounded-(--radius) px-2 ${
-                    lifted() ? "bg-muted shadow-lg" : `hover:bg-foreground/5 ${props.rowClass?.(place()) ?? ""}`
+                  class={`flex-1 flex-row items-center gap-3 rounded-(--radius) border px-2 ${
+                    lifted() ? "border-primary bg-muted shadow-xl" : `border-transparent hover:bg-foreground/5 ${props.rowClass?.(place()) ?? ""}`
                   }`}
                 >
                   <View
