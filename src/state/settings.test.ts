@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import { readSetting, writeSetting } from "../lib/storage";
 import {
   accent,
+  appLayout,
   downloadConcurrency,
   glassBlur,
   initSettings,
@@ -45,4 +46,14 @@ test("setters persist unless asked not to", async () => {
   setPlayerLayout("docked");
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(await readSetting("playerLayout", "docked")).toBe("docked");
+});
+
+test("the app layout defaults to classic, saves, and repairs a garbled value", async () => {
+  await writeSetting("appLayout", "sideways");
+  await initSettings();
+  expect(appLayout()).toBe("classic");
+  appLayout.set("panels");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(await readSetting("appLayout", "classic")).toBe("panels");
+  appLayout.set("classic");
 });

@@ -39,6 +39,8 @@ export const ACCENT_HUES: Record<Accent, number> = {
 /** Whether `value` (the current accent by default) is the colorless black-and-white one. */
 export const isMonoAccent = (value: Accent = accent()) => value === "mono";
 
+/** How wide windows are arranged: the sidebar beside full-height pages, or an icon rail beside rounded panels. */
+export type AppLayout = "classic" | "panels";
 /** Player bar style: attached to the bottom edge, or a floating card. */
 export type PlayerLayout = "docked" | "floating";
 /** Corners of album and playlist artwork: rounded, or square. */
@@ -179,6 +181,7 @@ export const font = setting<Font>("font", "system", oneOf(FONTS), (value) => {
   });
 });
 export const accent = setting<Accent>("accent", "purple", oneOf(Object.keys(ACCENT_HUES) as Accent[]), () => applyLook());
+export const appLayout = setting<AppLayout>("appLayout", "classic", oneOf(["classic", "panels"] as const));
 const savedPlayerLayout = setting<PlayerLayout>("playerLayout", "docked", oneOf(["docked", "floating"] as const));
 export const uiStyle = setting<UiStyle>(
   "uiStyle",
@@ -190,6 +193,8 @@ export const coverShape = setting<CoverShape>("coverShape", "rounded", oneOf(["r
 export const trackSize = setting<TrackSize>("trackSize", "small", oneOf(["small", "medium", "large"] as const));
 export const albumPaging = setting<AlbumPaging>("albumPaging", "pages", oneOf(["pages", "scroll"] as const));
 export const sidebarCollapsed = setting("sidebarCollapsed", false, optIn);
+/** The panels layout's menu: icons with their names beside them, instead of the rail with small names below. */
+export const railExpanded = setting("railExpanded", false, optIn);
 /** Wider windows: hide the player bar while the queue is empty. */
 export const autoHidePlayer = setting("autoHidePlayer", true, optOut);
 export const glassBrightness = setting("glassBrightness", DEFAULT_GLASS_BRIGHTNESS, clamped(0, 100));
@@ -233,9 +238,15 @@ export const coverCacheMaxMb = setting("coverCacheMaxMb", DEFAULT_COVER_CACHE_MA
 /** Refetch cached covers older than this many days; 0 never refetches. */
 export const coverCacheMaxDays = setting("coverCacheMaxDays", DEFAULT_COVER_CACHE_MAX_DAYS, oneOf(COVER_CACHE_DAYS));
 
-/** Phones (compact width) always use the floating bar; the saved choice applies to wider windows. */
+/** Whether the window shows the panels layout: chosen in Settings, on wide windows only. */
+export const panelsLayout: Accessor<boolean> = () => wideLayout() && appLayout() === "panels";
+
+/**
+ * Phones (compact width) and the panels layout always use the floating bar; the saved choice
+ * applies to wider windows in the classic layout.
+ */
 export const playerLayout: Accessor<PlayerLayout> = () =>
-  wideLayout() ? savedPlayerLayout() : "floating";
+  wideLayout() && !panelsLayout() ? savedPlayerLayout() : "floating";
 export const setPlayerLayout = (value: PlayerLayout) => savedPlayerLayout.set(value);
 
 export function toggleSidebar(): void {

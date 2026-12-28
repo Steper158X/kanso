@@ -26,6 +26,7 @@ import {
   DEFAULT_GLASS_BRIGHTNESS_LIGHT,
   MAX_GLASS_BLUR,
   accent,
+  appLayout,
   downloadFormat,
   downloadOnStar,
   font,
@@ -35,6 +36,7 @@ import {
   glassBrightnessLight,
   glassSupported,
   maxBitRate,
+  panelsLayout,
   playerLayout,
   preferLocal,
   lrclibLyrics,
@@ -64,6 +66,7 @@ import {
   theme,
   uiStyle,
   type Accent,
+  type AppLayout,
   type Font,
   type LyricsBlur,
   type LyricsMode,
@@ -553,18 +556,33 @@ function AppearanceGroup() {
 
       <If when={wideLayout()}>
         <Group title={t("settings.group.layout")}>
-          <Row label={t("settings.playerLayout")} hint={t("settings.playerLayoutHint")}>
-            <Choice<PlayerLayout>
-              testID="settings-player-layout"
-              label={t("settings.playerLayout")}
-              value={playerLayout()}
-              onChange={(value) => setPlayerLayout(value)}
+          <Row label={t("settings.appLayout")} hint={t("settings.appLayoutHint")}>
+            <Choice<AppLayout>
+              testID="settings-app-layout"
+              label={t("settings.appLayout")}
+              value={appLayout()}
+              onChange={(value) => appLayout.set(value)}
               options={[
-                { value: "docked", label: t("settings.playerLayout.docked") },
-                { value: "floating", label: t("settings.playerLayout.floating") },
+                { value: "classic", label: t("settings.appLayout.classic") },
+                { value: "panels", label: t("settings.appLayout.panels") },
               ]}
             />
           </Row>
+          {/* The panels layout always floats the bar inside its middle panel; the choice is kept for the classic one. */}
+          <If when={!panelsLayout()}>
+            <Row label={t("settings.playerLayout")} hint={t("settings.playerLayoutHint")}>
+              <Choice<PlayerLayout>
+                testID="settings-player-layout"
+                label={t("settings.playerLayout")}
+                value={playerLayout()}
+                onChange={(value) => setPlayerLayout(value)}
+                options={[
+                  { value: "docked", label: t("settings.playerLayout.docked") },
+                  { value: "floating", label: t("settings.playerLayout.floating") },
+                ]}
+              />
+            </Row>
+          </If>
           <Row label={t("settings.nowPlayingStyle")} hint={t("settings.nowPlayingStyleHint")}>
             <Choice<NowPlayingStyle>
               testID="settings-now-playing-style"
