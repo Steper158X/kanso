@@ -161,6 +161,8 @@ Choose a layout in **Settings → Appearance → Full screen player**.
 - **Accent colors**: purple, blue, teal, green, orange, red, pink or black and white.
 - **Fonts**: system default, **Inter**, **Prompt** or **Sarabun**, all with
   good Thai support.
+- **App layout**: the classic sidebar, or rounded panels with an icon menu and a
+  floating player bar.
 - **Player layout**: dock the player bar at the bottom or let it float.
 
 ### 🖥️ Windows
