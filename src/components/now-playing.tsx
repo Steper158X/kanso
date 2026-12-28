@@ -1,8 +1,10 @@
-import { computed, createMotion, effect, Image, List, platform, signal, Scroll, Text, untracked, View, windowSize, type ViewStyle, type JSX } from "nsh";
+import { computed, createMotion, effect, fontScale, Image, List, platform, signal, Scroll, Text, untracked, View, windowSize, type ViewStyle, type JSX } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Dialog } from "nsh/base";
 import { Button } from "./button";
 import { RangeSlider } from "./controls";
+import { Dropdown, type DropdownEntry } from "./dropdown";
+import { ReorderList } from "./reorder-list";
 import { TrackMenu } from "./track-menu";
 import { LikeButton } from "./track-row";
 import { t } from "../i18n";
@@ -11,7 +13,7 @@ import { glassPanelStyle, isGlass } from "../lib/glass";
 import { formatTime } from "../lib/format";
 import { keyed } from "../lib/keyed";
 import { presence } from "../lib/motion";
-import type { Lyrics } from "../lib/types";
+import type { Lyrics, Song } from "../lib/types";
 import { fetchLrclib } from "../lib/lrclib";
 import { fetchNetease } from "../lib/netease";
 import { activeLine, loadLyrics, withPhonetics, type LyricsProvider } from "../player/lyrics";
@@ -406,9 +408,46 @@ function RadioLoading(props: { large?: boolean }) {
   );
 }
 
-/** The queue, with the current song marked; tap to jump, × to remove. */
+/** Everything that can be done with a song in the queue, behind a "more" button. */
+function QueueMenu(props: { song: Song; index: number }) {
+  const player = usePlayer();
+  /** Where the song goes to come right after the current one. */
+  const nextPlace = () => (props.index > player.index() ? player.index() + 1 : player.index());
+  const entries = (): DropdownEntry[] => {
+    const list: DropdownEntry[] = [];
+    if (props.index !== player.index() && props.index !== nextPlace()) {
+      list.push({ id: "playNext", label: t("action.playNext"), icon: "ListEnd" });
+    }
+    if (props.index > 0) list.push({ id: "up", label: t("playlist.moveUp"), icon: "ChevronUp" });
+    if (props.index < player.queue().length - 1) list.push({ id: "down", label: t("playlist.moveDown"), icon: "ChevronDown" });
+    if (list.length) list.push("separator");
+    list.push({ id: "remove", label: t("action.remove"), icon: "X", destructive: true });
+    return list;
+  };
+  return (
+    <Dropdown
+      testID={`queue-menu-${props.index}`}
+      entries={entries()}
+      accessibilityLabel={`${t("action.more")}: ${props.song.title}`}
+      class={`items-center justify-center rounded-full hover:bg-muted active:bg-muted ${wideLayout() ? "size-7" : "size-12"}`}
+      onSelect={(id) => {
+        if (id === "playNext") player.moveInQueue(props.index, nextPlace());
+        else if (id === "up") player.moveInQueue(props.index, props.index - 1);
+        else if (id === "down") player.moveInQueue(props.index, props.index + 1);
+        else player.removeAt(props.index);
+      }}
+    >
+      <Icon name="Ellipsis" size={18} color="muted-foreground" />
+    </Dropdown>
+  );
+}
+
+/** The queue, with the current song marked; tap to jump, hold and drag to move, the rest in each row's menu. */
 export function QueueView(props: { onClose?: () => void; large?: boolean }) {
   const player = usePlayer();
+  const gap = () => (props.large ? 4 : 0);
+  /** Room for the cover or, with large system text, the two lines beside it. */
+  const rowHeight = () => 16 + gap() + Math.ceil(Math.max(props.large ? 48 : 40, 40 * fontScale()));
   return (
     <View class="flex-1">
       <View class={`flex-row items-center gap-2 px-4 ${props.large ? "border-b border-foreground/10 pb-3" : "py-1"}`}>
@@ -436,59 +475,72 @@ export function QueueView(props: { onClose?: () => void; large?: boolean }) {
           <IconButton testID="queue-panel-close" icon="X" size={16} label={t("action.close")} onPress={() => props.onClose?.()} />
         </If>
       </View>
-    <List
-      testID="queue"
-      each={player.queue()}
-      keyExtractor={(song, index) => `${index}:${song.id}`}
-      class="flex-1"
-      contentClass={props.large ? "gap-1 px-1 pt-3 pb-4" : "px-3 pb-4"}
-      footer={() => (
-        <If when={player.radioLoading()}>
-          <RadioLoading large={props.large} />
-        </If>
-      )}
-      empty={
-        <View class="items-center gap-1 p-6">
-          <Text class="text-center text-muted-foreground">{t("player.queueEmpty")}</Text>
-          <Text class="text-center text-xs text-muted-foreground">{t("player.queueEmptyHint")}</Text>
-        </View>
-      }
-    >
-      {(song, index) => (
-        <View
-          class={`flex-row items-center gap-3 rounded-(--radius) px-2 py-2 hover:bg-foreground/5 ${
-            index() === player.index() ? "bg-foreground/10" : ""
-          }`}
-        >
-          <Button class="flex-1 flex-row items-center gap-3" onPress={() => player.jumpTo(index())}>
+      <ReorderList
+        testID="queue"
+        rowID="queue-row"
+        items={player.queue()}
+        keyOf={(song) => song.id}
+        rowHeight={rowHeight()}
+        gap={gap()}
+        padding={props.large ? { horizontal: 4, top: 12, bottom: 16 } : { horizontal: 12, top: 0, bottom: 16 }}
+        onMove={(from, to) => player.moveInQueue(from, to)}
+        onPress={(index) => player.jumpTo(index)}
+        rowClass={(index) => (index === player.index() ? "bg-foreground/10" : "")}
+        footer={() => (
+          <If when={player.radioLoading()}>
+            <RadioLoading large={props.large} />
+          </If>
+        )}
+        empty={
+          <View class="items-center gap-1 p-6">
+            <Text class="text-center text-muted-foreground">{t("player.queueEmpty")}</Text>
+            <Text class="text-center text-xs text-muted-foreground">{t("player.queueEmptyHint")}</Text>
+          </View>
+        }
+        trailing={(song, index) => (
+          <View class="flex-row items-center">
+            <QueueMenu song={song} index={index()} />
+            <If when={wideLayout()}>
+              <Button
+                testID={`queue-remove-${index()}`}
+                accessibilityLabel={`${t("action.remove")}: ${song.title}`}
+                class="size-7 items-center justify-center rounded-full hover:bg-muted active:bg-muted"
+                onPress={() => player.removeAt(index())}
+              >
+                <Icon name="X" size={16} color="foreground" />
+              </Button>
+            </If>
+          </View>
+        )}
+      >
+        {(song, index) => (
+          <>
             <View class={`relative ${props.large ? "size-12" : "size-10"}`}>
-              <Cover id={song().coverArt} size={96} class="size-full" />
+              <Cover id={song.coverArt} size={96} class="size-full" />
               <If when={index() === player.index()}>
                 <View class="absolute inset-0 items-center justify-center rounded-(--radius) bg-black/45">
                   <Icon name="AudioLines" size={16} color="primary" />
                 </View>
               </If>
             </View>
-            <View class="flex-1">
+            <View class="min-w-0 flex-1">
               <Text
                 class={`line-clamp-1 ${props.large ? "text-base font-medium" : ""} ${
                   index() === player.index() ? "text-primary" : "text-foreground"
                 }`}
               >
-                {song().title}
+                {song.title}
               </Text>
-              <Text class="line-clamp-1 text-xs text-muted-foreground">{song().artist ?? ""}</Text>
+              <Text class="line-clamp-1 text-xs text-muted-foreground">{song.artist ?? ""}</Text>
             </View>
-            <If when={song().duration}>
+            <If when={song.duration}>
               <Text class="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formatTime(song().duration ?? 0)}
+                {formatTime(song.duration ?? 0)}
               </Text>
             </If>
-          </Button>
-          <IconButton icon="X" size={16} label={t("action.remove")} onPress={() => player.removeAt(index())} />
-        </View>
-      )}
-    </List>
+          </>
+        )}
+      </ReorderList>
     </View>
   );
 }
