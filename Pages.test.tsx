@@ -207,6 +207,7 @@ test("library opens a playlist and settings", async () => {
   await app.press("text:Prompt");
   await app.waitUntil(() => app.storage()["kanso:font"] === '"prompt"');
   await app.waitFor("id:settings-font >> text:Prompt");
+  await app.waitUntil(() => !app.shows("id:settings-font-option-prompt"));
 
   await app.press("id:settings-back");
   await app.waitFor("id:settings-menu");
@@ -218,6 +219,8 @@ test("library opens a playlist and settings", async () => {
   await app.press("id:settings-lyrics-mode-option-static");
   await app.waitUntil(() => app.storage()["kanso:lyricsMode"] === '"static"');
   await app.waitFor("id:settings-lyrics-mode >> text:Static");
+  // The closing menu covers the rows under it until it has faded.
+  await app.waitUntil(() => !app.shows("id:settings-lyrics-mode-option-static"));
   await app.press("id:settings-phonetic");
   await app.waitUntil(() => app.storage()["kanso:phoneticLyrics"] === "true");
   // Lyrics sources sit in a card of their own, both off until turned on.
