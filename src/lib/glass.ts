@@ -14,6 +14,7 @@ import {
   glassBrightness,
   glassBrightnessLight,
   glassSupported,
+  panelsLayout,
   uiStyle,
 } from "../state/settings";
 
@@ -23,8 +24,11 @@ export const isGlass = () => glassSupported() && uiStyle() === "glass";
 /** Whether the resolved appearance is dark. */
 export const isDark = () => colorScheme() === "dark";
 
-/** Page root background class: transparent in Liquid Glass so the ambient backdrop shows through. */
-export const pageBgClass = () => (isGlass() ? "" : "bg-background");
+/**
+ * Page root background class: transparent in Liquid Glass so the ambient backdrop shows through,
+ * and in the panels layout, where the panel around the page has the background.
+ */
+export const pageBgClass = () => (isGlass() || panelsLayout() ? "" : "bg-background");
 
 interface GlassPalette {
   tint: string;
@@ -157,6 +161,16 @@ export function glassSidebarStyle(bottomSpace = 0): ViewStyle | undefined {
     borderWidth: 1,
     borderRadius: 20,
   };
+}
+
+/**
+ * The panels layout's large panels. No backdrop blur: what is behind them is the ambient canvas,
+ * already blurred, and blurring it again under a panel this large costs a lot for nothing.
+ */
+export function glassShellPanelStyle(): ViewStyle | undefined {
+  if (!isGlass()) return undefined;
+  const p = palette(isDark());
+  return { backgroundColor: p.tint, borderColor: p.line, borderWidth: 1 };
 }
 
 /** Cards, settings groups, modal shells, floating panels. */

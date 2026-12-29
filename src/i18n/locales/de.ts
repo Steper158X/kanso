@@ -94,6 +94,8 @@ export const de: PartialMessages = {
   "action.restore": "Wiederherstellen",
   "action.expandSidebar": "Seitenleiste ausklappen",
   "action.collapseSidebar": "Seitenleiste einklappen",
+  "nav.expandMenu": "Ausklappen",
+  "nav.collapseMenu": "Einklappen",
 
   "common.loading": "Wird geladen…",
   "common.error": "Etwas ist schiefgelaufen",
@@ -109,10 +111,15 @@ export const de: PartialMessages = {
   "setup.title": "Verbinde deinen Musikserver",
   "setup.subtitle":
     "Kanso spielt deine Navidrome-Mediathek (oder jede Subsonic-kompatible).",
-  "setup.firstRunHint": "Füge deinen ersten Server hinzu, um loszulegen.",
   "setup.savedServers": "Gespeicherte Server",
   "setup.addServer": "Server hinzufügen",
   "setup.editServer": "Server bearbeiten",
+  "welcome.title": "Richte Kanso nach deinem Geschmack ein",
+  "welcome.subtitle":
+    "Wähle das Aussehen. Änderungen sind sofort sichtbar und lassen sich später in den Einstellungen anpassen.",
+  "welcome.next": "Weiter",
+  "welcome.skip": "Überspringen",
+  "welcome.done": "Musik hören",
 
   "field.serverName": "Servername",
   "field.serverNamePlaceholder": "Heimserver",
@@ -414,6 +421,10 @@ export const de: PartialMessages = {
   "settings.accent.pink": "Pink",
   "settings.accent.mono": "Schwarz-Weiß",
   "settings.font.system": "Systemstandard",
+  "settings.appLayout": "App-Layout",
+  "settings.appLayoutHint": "Klassische Seitenleiste und Seiten oder abgerundete Bereiche mit beschriftetem Symbolmenü und schwebendem Player.",
+  "settings.appLayout.classic": "Klassisch",
+  "settings.appLayout.panels": "Bereiche",
   "settings.playerLayout": "Player-Layout",
   "settings.playerLayoutHint": "Player-Leiste unten anheften oder schweben lassen.",
   "settings.playerLayout.docked": "Angedockt",

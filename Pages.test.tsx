@@ -39,7 +39,7 @@ const network = {
 
 // MenuButton opens only on a desktop headless (phones show the system's menu).
 async function connect(platform?: "windows", size: { width?: number; height?: number } = {}, extra: Record<string, unknown> = {}) {
-  const app = await open("./App.tsx", { network: { ...network, ...extra }, platform, ...size });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, network: { ...network, ...extra }, platform, ...size });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");
@@ -207,6 +207,7 @@ test("library opens a playlist and settings", async () => {
   await app.press("text:Prompt");
   await app.waitUntil(() => app.storage()["kanso:font"] === '"prompt"');
   await app.waitFor("id:settings-font >> text:Prompt");
+  await app.waitUntil(() => !app.shows("id:settings-font-option-prompt"));
 
   await app.press("id:settings-back");
   await app.waitFor("id:settings-menu");
@@ -218,6 +219,8 @@ test("library opens a playlist and settings", async () => {
   await app.press("id:settings-lyrics-mode-option-static");
   await app.waitUntil(() => app.storage()["kanso:lyricsMode"] === '"static"');
   await app.waitFor("id:settings-lyrics-mode >> text:Static");
+  // The closing menu covers the rows under it until it has faded.
+  await app.waitUntil(() => !app.shows("id:settings-lyrics-mode-option-static"));
   await app.press("id:settings-phonetic");
   await app.waitUntil(() => app.storage()["kanso:phoneticLyrics"] === "true");
   // Lyrics sources sit in a card of their own, both off until turned on.
@@ -390,7 +393,7 @@ test("hides Liquid Glass controls and ignores saved glass style on Linux", async
     width: 1280,
     height: 800,
     network,
-    storage: { "kanso:uiStyle": "\"glass\"" },
+    storage: { "kanso:welcome": '"done"', "kanso:uiStyle": "\"glass\"" },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -410,6 +413,7 @@ test("hides Liquid Glass controls and ignores saved glass style on Linux", async
 
 test("home title shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
   const app = await open("./App.tsx", {
+    storage: { "kanso:welcome": '"done"' },
     platform: "windows",
     width: 1280,
     height: 800,
@@ -542,7 +546,7 @@ test("keeps the floating player bar opaque on Linux", async () => {
     width: 1280,
     height: 800,
     network,
-    storage: { "kanso:playerLayout": '"floating"' },
+    storage: { "kanso:welcome": '"done"', "kanso:playerLayout": '"floating"' },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -629,7 +633,7 @@ test("desktop player bar arranges 3 columns and drives transport, queue, lyrics 
 });
 
 test("draws the full screen player backdrop without a blur on Linux", async () => {
-  const app = await open("./App.tsx", { platform: "linux", width: 1280, height: 800, network });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, platform: "linux", width: 1280, height: 800, network });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");

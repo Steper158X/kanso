@@ -124,7 +124,7 @@ const mark = (name: string) => console.log("@@" + name);
 test("memory session", async () => {
   const app = await open("./App.tsx", {
     network: "live", width: 1280, height: 800, locale: "en-US",
-    storage: { "kanso:phoneticLyrics": "true", "kanso:font": '"sarabun"', "kanso:nowPlayingStyle": '"tilt"', "kanso:autoUpdate": "false" },
+    storage: { "kanso:welcome": '"done"', "kanso:phoneticLyrics": "true", "kanso:font": '"sarabun"', "kanso:nowPlayingStyle": '"tilt"', "kanso:autoUpdate": "false" },
   });
   const slow = { timeout: 60000 };
   await app.waitFor("id:server-url", slow);

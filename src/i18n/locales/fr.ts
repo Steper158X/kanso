@@ -94,6 +94,8 @@ export const fr: PartialMessages = {
   "action.restore": "Restaurer",
   "action.expandSidebar": "Déplier la barre latérale",
   "action.collapseSidebar": "Replier la barre latérale",
+  "nav.expandMenu": "Déplier",
+  "nav.collapseMenu": "Replier",
 
   "common.loading": "Chargement…",
   "common.error": "Une erreur s’est produite",
@@ -109,10 +111,15 @@ export const fr: PartialMessages = {
   "setup.title": "Connectez votre serveur de musique",
   "setup.subtitle":
     "Kanso lit votre bibliothèque Navidrome (ou de tout serveur compatible Subsonic).",
-  "setup.firstRunHint": "Ajoutez votre premier serveur pour commencer l’écoute.",
   "setup.savedServers": "Serveurs enregistrés",
   "setup.addServer": "Ajouter un serveur",
   "setup.editServer": "Modifier le serveur",
+  "welcome.title": "Personnalisez Kanso",
+  "welcome.subtitle":
+    "Choisissez son apparence. Les changements sont immédiats et modifiables plus tard dans les paramètres.",
+  "welcome.next": "Suivant",
+  "welcome.skip": "Passer",
+  "welcome.done": "Commencer l’écoute",
 
   "field.serverName": "Nom du serveur",
   "field.serverNamePlaceholder": "Serveur maison",
@@ -414,6 +421,10 @@ export const fr: PartialMessages = {
   "settings.accent.pink": "Rose",
   "settings.accent.mono": "Noir et blanc",
   "settings.font.system": "Par défaut du système",
+  "settings.appLayout": "Disposition de l’application",
+  "settings.appLayoutHint": "Barre latérale et pages classiques, ou panneaux arrondis avec menu d’icônes et lecteur flottant.",
+  "settings.appLayout.classic": "Classique",
+  "settings.appLayout.panels": "Panneaux",
   "settings.playerLayout": "Disposition du lecteur",
   "settings.playerLayoutHint": "Ancrez la barre du lecteur en bas ou laissez-la flotter.",
   "settings.playerLayout.docked": "Ancrée",
