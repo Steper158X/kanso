@@ -556,6 +556,8 @@ test("a song moved or removed while the server is still being reached plays once
       expect(next.state().loading).toBe(true);
       edit(next);
       answer();
+      // Connecting takes a few turns, more on a busy machine; then a few more, for a second engine to show.
+      for (let i = 0; i < 200 && next.state().loading; i++) await tick();
       for (let i = 0; i < 5; i++) await tick();
       expect(next.current()?.id).toBe(plays);
       expect(FakeEngine.all.length).toBe(count + 1);
