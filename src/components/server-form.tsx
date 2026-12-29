@@ -20,7 +20,7 @@ export interface ServerFormProps {
 
 function Field(props: { label: string; hint?: string; children: JSX.Element }) {
   return (
-    <View class="gap-1.5">
+    <View class="gap-1">
       <Text class="text-sm font-medium text-foreground">{props.label}</Text>
       {props.children}
       <If when={props.hint}>
@@ -30,7 +30,7 @@ function Field(props: { label: string; hint?: string; children: JSX.Element }) {
   );
 }
 
-const inputClass = "h-11 rounded-(--radius) border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground";
+const inputBase = "rounded-(--radius) border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground";
 
 export function ServerForm(props: ServerFormProps) {
   const name = signal(props.initial?.name ?? "");
@@ -104,9 +104,25 @@ export function ServerForm(props: ServerFormProps) {
     }
   }
 
+  const dialog = props.variant === "dialog";
+  // The login page fits a phone-sized window whole, so its fields are a step lower.
+  const height = dialog ? "h-11" : "h-10";
+  const inputClass = `${height} ${inputBase}`;
+  /** On the login page: a text button beside the check box, so Connect is the one big button. */
+  const quickTest = (
+    <Button
+      testID="server-test"
+      class="-mr-2 ml-auto min-h-9 shrink items-center justify-center rounded-(--radius) px-2 hover:bg-muted active:bg-muted disabled:opacity-50"
+      disabled={busy() || testing()}
+      busy={testing()}
+      onPress={() => void handleTest()}
+    >
+      <Text class="text-sm text-muted-foreground">{t("action.testConnection")}</Text>
+    </Button>
+  );
   const fields = (
-    <View class="gap-4">
-      <Field label={t("field.serverName")} hint={t("field.serverNameHint")}>
+    <View class={dialog ? "gap-4" : "gap-3"}>
+      <Field label={t("field.serverName")} hint={dialog ? t("field.serverNameHint") : undefined}>
         <Input
           testID="server-name"
           class={inputClass}
@@ -117,7 +133,7 @@ export function ServerForm(props: ServerFormProps) {
           onChange={(e) => name.set(e.value)}
         />
       </Field>
-      <Field label={t("field.url")} hint={t("field.urlHint")}>
+      <Field label={t("field.url")} hint={dialog ? t("field.urlHint") : undefined}>
         <Input
           testID="server-url"
           class={inputClass}
@@ -169,14 +185,14 @@ export function ServerForm(props: ServerFormProps) {
           />
           <Button
             accessibilityLabel={t("field.password")}
-            class="h-11 justify-center rounded-(--radius) px-3"
+            class={`${height} justify-center rounded-(--radius) px-3`}
             onPress={() => showPassword.update((value) => !value)}
           >
             <Icon name={showPassword() ? "EyeOff" : "Eye"} size={18} color="muted-foreground" />
           </Button>
         </View>
       </Field>
-      <View class="flex-row items-center gap-2">
+      <View class="min-h-9 flex-row items-center gap-2">
         <Check
           checked={savePassword()}
           accessibilityLabel={t("field.savePassword")}
@@ -185,6 +201,7 @@ export function ServerForm(props: ServerFormProps) {
         <Text class="cursor-pointer text-sm text-foreground" onPress={() => savePassword.update((v) => !v)}>
           {t("field.savePassword")}
         </Text>
+        {dialog ? undefined : quickTest}
       </View>
     </View>
   );
@@ -202,11 +219,10 @@ export function ServerForm(props: ServerFormProps) {
       </If>
     </>
   );
-  const actionSize = props.variant === "dialog" ? "min-h-10 px-3" : "h-12";
   const submit = (
     <Button
       testID="server-submit"
-      class={`${actionSize} items-center justify-center rounded-(--radius) bg-primary active:bg-primary/90 disabled:opacity-50`}
+      class={`${dialog ? "min-h-10 px-3" : "h-11"} items-center justify-center rounded-(--radius) bg-primary active:bg-primary/90 disabled:opacity-50`}
       disabled={busy() || testing()}
       busy={busy()}
       onPress={() => void handleSubmit()}
@@ -219,7 +235,7 @@ export function ServerForm(props: ServerFormProps) {
   const testConnection = (
     <Button
       testID="server-test"
-      class={`${actionSize} items-center justify-center rounded-(--radius) border border-input hover:bg-muted active:bg-muted disabled:opacity-50`}
+      class="min-h-10 items-center justify-center rounded-(--radius) border border-input px-3 hover:bg-muted active:bg-muted disabled:opacity-50"
       disabled={busy() || testing()}
       busy={testing()}
       onPress={() => void handleTest()}
@@ -229,13 +245,13 @@ export function ServerForm(props: ServerFormProps) {
   );
   const cancel = (
     <If when={props.onCancel}>
-      <Button testID="server-cancel" class={`${actionSize} items-center justify-center rounded-(--radius) hover:bg-muted active:bg-muted`} onPress={() => props.onCancel?.()}>
+      <Button testID="server-cancel" class="min-h-10 items-center justify-center rounded-(--radius) px-3 hover:bg-muted active:bg-muted" onPress={() => props.onCancel?.()}>
         <Text class="text-sm text-muted-foreground">{t("action.cancel")}</Text>
       </Button>
     </If>
   );
 
-  if (props.variant === "dialog") {
+  if (dialog) {
     return (
       <>
         <Scroll class="min-h-0 flex-1" contentClass="px-5 py-4">{fields}</Scroll>
@@ -250,9 +266,9 @@ export function ServerForm(props: ServerFormProps) {
   }
 
   return (
-    <View class="gap-4">
+    <View class="gap-3">
       {fields}{status}
-      <View class="gap-3 pt-1">{submit}{testConnection}{cancel}</View>
+      {submit}
     </View>
   );
 }

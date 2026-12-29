@@ -49,12 +49,13 @@ import { SearchPage } from "./routes/search";
 import { SettingsDialog } from "./routes/settings";
 import { HomePage, homeRefreshing, refreshHome } from "./routes/home";
 import { SetupPage } from "./routes/setup";
+import { WelcomeDialog } from "./routes/welcome";
 import { useCoverCache } from "./state/cover-cache";
 import { useDownloads } from "./state/downloads";
 import { initEqualizer } from "./state/equalizer";
 import { useServers } from "./state/servers";
 import { coverSource } from "./components/cover";
-import { initSettings, panelsLayout, railExpanded, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
+import { initSettings, panelsLayout, railExpanded, sideLyrics, sidebarCollapsed, toggleSidebar, welcome } from "./state/settings";
 import { openSettings, settingsOpen } from "./state/settings-dialog";
 import { toasts } from "./state/toasts";
 
@@ -73,6 +74,8 @@ function boot() {
     await initI18n();
     installRomanizers();
     await useServers().init();
+    // Someone who already has a server set the app up before the popup existed.
+    if (welcome() === "new" && useServers().servers().length > 0) welcome.set("done");
     await useDownloads().init();
     await useCoverCache().init();
     await usePlayer().init();
@@ -809,6 +812,7 @@ export function App() {
           <ArtistDialogs />
           <AlbumDialogs />
           <SettingsDialog titleBarHeight={integratedTitleBar?.height} />
+          <WelcomeDialog />
         </If>
       </If>
       <Toasts />

@@ -109,10 +109,15 @@ export const en = {
   "setup.title": "Connect your music server",
   "setup.subtitle":
     "Kanso plays your Navidrome (or any Subsonic compatible) library.",
-  "setup.firstRunHint": "Add your first server to start listening.",
   "setup.savedServers": "Saved servers",
   "setup.addServer": "Add server",
   "setup.editServer": "Edit server",
+  "welcome.title": "Make Kanso yours",
+  "welcome.subtitle":
+    "Pick how it looks. Changes show right away, and you can change them later in Settings.",
+  "welcome.next": "Next",
+  "welcome.skip": "Skip",
+  "welcome.done": "Start listening",
 
   "field.serverName": "Server name",
   "field.serverNamePlaceholder": "Home server",

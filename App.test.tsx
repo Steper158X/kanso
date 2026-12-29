@@ -33,7 +33,7 @@ const network = {
 };
 
 test("connects to a server, opens an album and plays a song", async () => {
-  const app = await open("./App.tsx", { network });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, network });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");
@@ -83,7 +83,7 @@ test("connects to a server, opens an album and plays a song", async () => {
 test("plain lyrics show, then optional Japanese readings join them", async () => {
   const app = await open("./App.tsx", {
     network,
-    storage: { "kanso:phoneticLyrics": "true" },
+    storage: { "kanso:welcome": '"done"', "kanso:phoneticLyrics": "true" },
     clock: {},
   });
   await app.waitFor("id:server-url");
@@ -103,7 +103,7 @@ test("plain lyrics show, then optional Japanese readings join them", async () =>
 }, 30000);
 
 test("Windows setup uses the integrated title bar", async () => {
-  const app = await open("./App.tsx", { platform: "windows", width: 360, height: 640 });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, platform: "windows", width: 360, height: 640 });
   await app.waitFor("id:server-url");
   await app.waitFor("id:window-header >> text:Kanso");
   const header = app.layout("id:window-header");
@@ -113,6 +113,7 @@ test("Windows setup uses the integrated title bar", async () => {
 
 test("shows the error for a wrong password", async () => {
   const app = await open("./App.tsx", {
+    storage: { "kanso:welcome": '"done"' },
     network: {
       "GET https://music.test/rest/ping*": {
         body: { "subsonic-response": { status: "failed", error: { code: 40, message: "Wrong" } } },
@@ -129,29 +130,48 @@ test("shows the error for a wrong password", async () => {
 });
 
 test("a fresh install starts in English and the setup page can switch language", async () => {
-  const app = await open("./App.tsx", { locale: "th-TH", width: 1280, height: 800 });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, locale: "th-TH", width: 1280, height: 800 });
   await app.waitFor("text:Connect your music server");
 
-  // On a wide window the card floats in the middle of the backdrop.
-  const card = app.layout("id:setup-card");
-  expect(card).not.toBeNull();
-  expect(card!.width).toBeLessThan(1280);
-  expect(Math.abs(card!.x + card!.width / 2 - 640)).toBeLessThan(2);
-  expect(Math.abs(card!.y + card!.height / 2 - 400)).toBeLessThan(40);
+  // On a wide window the form is centered beside the cover.
+  const cover = app.layout("id:setup-cover")!;
+  const card = app.layout("id:setup-card")!;
+  const right = cover.x + cover.width;
+  expect(card.x).toBeGreaterThanOrEqual(right);
+  expect(Math.abs(card.x + card.width / 2 - (right + 1280) / 2)).toBeLessThan(2);
 
   await app.press("id:setup-language");
   await app.press("id:setup-language-option-th");
-  await app.waitFor("text:เพิ่มเซิร์ฟเวอร์แรกเพื่อเริ่มฟังเพลง");
+  await app.waitFor("text:เชื่อมต่อเซิร์ฟเวอร์เพลงของคุณ");
   await app.waitUntil(() => app.storage()["kanso:locale"] === '"th"');
 });
 
-test("the setup card fills a phone screen", async () => {
-  const app = await open("./App.tsx", { platform: "android", width: 390, height: 844 });
+test("a phone shows only the form, across its width", async () => {
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, platform: "android", width: 390, height: 844 });
   await app.waitFor("id:setup-card");
   const card = app.layout("id:setup-card");
-  expect(card?.x).toBe(0);
-  expect(card?.width).toBe(390);
-  expect(card!.height).toBeGreaterThanOrEqual(844 - 1);
+  expect(card?.x).toBe(20);
+  expect(card?.width).toBe(350);
+  expect(app.shows("id:setup-cover")).toBe(false);
+});
+
+test("the login page fits every window without scrolling, in every language and with an error", async () => {
+  for (const locale of ["en", "th", "zh", "es", "pt", "de", "fr"]) {
+    const app = await open("./App.tsx", { platform: "windows", width: 1200, height: 780, storage: { "kanso:locale": JSON.stringify(locale) } });
+    await app.waitFor("id:server-submit");
+    await app.press("id:server-submit");
+    await app.waitFor("id:server-error");
+    for (const [width, height] of [[1200, 780], [840, 640], [839, 640], [360, 640]]) {
+      await app.setViewport(width, height);
+      const button = app.layout("id:server-submit")!;
+      expect(`${locale} ${width}: ${button.y + button.height <= height}`).toBe(`${locale} ${width}: true`);
+      const card = app.layout("id:setup-card")!;
+      expect(`${locale} ${width}: ${card.y + card.height <= height}`).toBe(`${locale} ${width}: true`);
+      // Nothing to scroll: a wheel leaves the form where it is.
+      await app.wheel("id:setup-scroll", { y: 200 });
+      expect(app.layout("id:setup-card")!.y).toBe(card.y);
+    }
+  }
 });
 
 test("online lyrics light up word by word as the song plays", async () => {
@@ -175,7 +195,7 @@ test("online lyrics light up word by word as the song plays", async () => {
       "GET https://music.test/rest/getLyrics?*": ok(),
       "GET https://lrclib.net/api/get?*": { body: { hasWordSync: true, lyricsfile, syncedLyrics: "[00:00.00]Hello world" } },
     },
-    storage: { "kanso:lrclibLyrics": "true" },
+    storage: { "kanso:welcome": '"done"', "kanso:lrclibLyrics": "true" },
     clock: {},
   });
   await app.waitFor("id:server-url");
@@ -209,7 +229,7 @@ test("NetEase lyrics light up word by word when only it is turned on", async () 
         body: { yrc: { lyric: "[0,40000](0,1000,0)Hello (30000,1000,0)world" } },
       },
     },
-    storage: { "kanso:neteaseLyrics": "true" },
+    storage: { "kanso:welcome": '"done"', "kanso:neteaseLyrics": "true" },
     clock: {},
   });
   await app.waitFor("id:server-url");
@@ -242,7 +262,7 @@ test("static lyrics show every line plainly, also for a saved Off", async () => 
           },
         }),
       },
-      storage,
+      storage: { "kanso:welcome": '"done"', ...storage },
       clock: {},
     });
   const play = async (app: Awaited<ReturnType<typeof synced>>) => {
@@ -291,7 +311,7 @@ test("each lyrics mode shows only the timing the lyrics have", async () => {
           },
         }),
       },
-      storage,
+      storage: { "kanso:welcome": '"done"', ...storage },
       clock: {},
     });
   const play = async (app: Awaited<ReturnType<typeof lyricsWith>>) => {
@@ -329,7 +349,7 @@ test("big cover style fills the left side beside the lyrics, and centers the art
     network,
     width: 1280,
     height: 800,
-    storage: { "kanso:nowPlayingStyle": "\"cover\"" },
+    storage: { "kanso:welcome": '"done"', "kanso:nowPlayingStyle": "\"cover\"" },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -359,7 +379,7 @@ test("big cover style shows the song info when it is turned on", async () => {
     network,
     width: 1280,
     height: 800,
-    storage: { "kanso:nowPlayingStyle": "\"cover\"", "kanso:bigCoverTitle": "true" },
+    storage: { "kanso:welcome": '"done"', "kanso:nowPlayingStyle": "\"cover\"", "kanso:bigCoverTitle": "true" },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -380,7 +400,7 @@ test("the tilt style lights the full-screen cover under the pointer, and classic
       platform: "windows",
       width: 1280,
       height: 800,
-      storage: { "kanso:nowPlayingStyle": JSON.stringify(style) },
+      storage: { "kanso:welcome": '"done"', "kanso:nowPlayingStyle": JSON.stringify(style) },
     });
     await app.waitFor("id:server-url");
     await app.type("id:server-url", "music.test");
