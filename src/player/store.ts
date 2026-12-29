@@ -1,5 +1,6 @@
 import { batch, signal, type Accessor } from "nsh";
 import { t } from "../i18n";
+import { movedIndex, moveItem } from "../lib/move-item";
 import { readSetting, writeSetting } from "../lib/storage";
 import type { InternetRadioStation, Song } from "../lib/types";
 import { useServers, type ServersStore } from "../state/servers";
@@ -374,8 +375,10 @@ export function createPlayer(options: PlayerOptions = {}) {
       // it is (or fail then) rather than calling the stream broken.
       patch({ index, error: null, loading: true, playing: options.autoplay !== false });
       void servers.whenConnected().then((client) => {
-        if (wait !== connectionWait || state().queue[index] !== track) return;
-        if (client) loadAndPlay(index, options);
+        // The song may have moved in the queue meanwhile: play it where it is now.
+        const { queue, index: now } = state();
+        if (wait !== connectionWait || queue[now]?.id !== track.id) return;
+        if (client) loadAndPlay(now, options);
         else patch({ playing: false, loading: false, error: t("player.streamError") });
       });
       return;
@@ -563,6 +566,7 @@ export function createPlayer(options: PlayerOptions = {}) {
   }
 
   function resetQueue() {
+    connectionWait += 1;
     clearTimeout(stationRetryTimer);
     releaseEngine();
     loadedUrl.set(null);
@@ -590,6 +594,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     const safeIndex = Math.min(Math.max(index, 0), list.length - 1);
     restored = true;
     pendingRestore = null;
+    connectionWait += 1;
     // A paused station keeps its place; only the queue behind it changes.
     if (!state().station) {
       releaseEngine();
@@ -636,6 +641,15 @@ export function createPlayer(options: PlayerOptions = {}) {
       return;
     }
     patch({ queue, index: index < currentIndex ? currentIndex - 1 : currentIndex });
+  }
+
+  /** Moves a song to another place in the queue. The current song goes on playing, wherever it ends up. */
+  function moveInQueue(from: number, to: number) {
+    const { queue, index } = state();
+    if (from < 0 || from >= queue.length) return;
+    const target = Math.max(0, Math.min(to, queue.length - 1));
+    if (target === from) return;
+    patch({ queue: moveItem(queue, from, target), index: movedIndex(index, from, target) });
   }
 
   function jumpTo(index: number) {
@@ -995,6 +1009,7 @@ export function createPlayer(options: PlayerOptions = {}) {
     toggleMute,
     toggleShuffle,
     cycleRepeat,
+    moveInQueue,
     removeAt,
     jumpTo,
     clearQueue,

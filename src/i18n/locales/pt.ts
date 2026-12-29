@@ -94,6 +94,8 @@ export const pt: PartialMessages = {
   "action.restore": "Restaurar",
   "action.expandSidebar": "Expandir barra lateral",
   "action.collapseSidebar": "Recolher barra lateral",
+  "nav.expandMenu": "Expandir",
+  "nav.collapseMenu": "Recolher",
 
   "common.loading": "Carregando…",
   "common.error": "Algo deu errado",
@@ -109,10 +111,15 @@ export const pt: PartialMessages = {
   "setup.title": "Conecte seu servidor de música",
   "setup.subtitle":
     "O Kanso reproduz sua biblioteca do Navidrome (ou de qualquer servidor compatível com Subsonic).",
-  "setup.firstRunHint": "Adicione seu primeiro servidor para começar a ouvir.",
   "setup.savedServers": "Servidores salvos",
   "setup.addServer": "Adicionar servidor",
   "setup.editServer": "Editar servidor",
+  "welcome.title": "Deixe o Kanso do seu jeito",
+  "welcome.subtitle":
+    "Escolha a aparência. As mudanças aparecem na hora e podem ser alteradas depois nas configurações.",
+  "welcome.next": "Avançar",
+  "welcome.skip": "Pular",
+  "welcome.done": "Começar a ouvir",
 
   "field.serverName": "Nome do servidor",
   "field.serverNamePlaceholder": "Servidor de casa",
@@ -414,6 +421,10 @@ export const pt: PartialMessages = {
   "settings.accent.pink": "Rosa",
   "settings.accent.mono": "Preto e branco",
   "settings.font.system": "Padrão do sistema",
+  "settings.appLayout": "Layout do aplicativo",
+  "settings.appLayoutHint": "Barra lateral e páginas clássicas, ou painéis arredondados com menu de ícones e player flutuante.",
+  "settings.appLayout.classic": "Clássico",
+  "settings.appLayout.panels": "Painéis",
   "settings.playerLayout": "Layout do player",
   "settings.playerLayoutHint": "Fixe a barra do player na parte inferior ou deixe-a flutuante.",
   "settings.playerLayout.docked": "Fixa",

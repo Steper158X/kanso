@@ -94,6 +94,8 @@ export const es: PartialMessages = {
   "action.restore": "Restaurar",
   "action.expandSidebar": "Expandir barra lateral",
   "action.collapseSidebar": "Contraer barra lateral",
+  "nav.expandMenu": "Expandir",
+  "nav.collapseMenu": "Contraer",
 
   "common.loading": "Cargando…",
   "common.error": "Algo salió mal",
@@ -109,10 +111,15 @@ export const es: PartialMessages = {
   "setup.title": "Conecta tu servidor de música",
   "setup.subtitle":
     "Kanso reproduce tu biblioteca de Navidrome (o de cualquier servidor compatible con Subsonic).",
-  "setup.firstRunHint": "Añade tu primer servidor para empezar a escuchar.",
   "setup.savedServers": "Servidores guardados",
   "setup.addServer": "Añadir servidor",
   "setup.editServer": "Editar servidor",
+  "welcome.title": "Personaliza Kanso",
+  "welcome.subtitle":
+    "Elige su aspecto. Los cambios se ven al instante y puedes modificarlos después en Ajustes.",
+  "welcome.next": "Siguiente",
+  "welcome.skip": "Omitir",
+  "welcome.done": "Empezar a escuchar",
 
   "field.serverName": "Nombre del servidor",
   "field.serverNamePlaceholder": "Servidor de casa",
@@ -414,6 +421,10 @@ export const es: PartialMessages = {
   "settings.accent.pink": "Rosa",
   "settings.accent.mono": "Blanco y negro",
   "settings.font.system": "Predeterminada del sistema",
+  "settings.appLayout": "Diseño de la aplicación",
+  "settings.appLayoutHint": "Barra lateral y páginas clásicas, o paneles redondeados con menú de iconos y reproductor flotante.",
+  "settings.appLayout.classic": "Clásico",
+  "settings.appLayout.panels": "Paneles",
   "settings.playerLayout": "Diseño del reproductor",
   "settings.playerLayoutHint": "Fija la barra del reproductor abajo o déjala flotante.",
   "settings.playerLayout.docked": "Fija",

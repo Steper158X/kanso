@@ -94,6 +94,8 @@ export const zh: PartialMessages = {
   "action.restore": "还原",
   "action.expandSidebar": "展开侧边栏",
   "action.collapseSidebar": "折叠侧边栏",
+  "nav.expandMenu": "展开",
+  "nav.collapseMenu": "折叠",
 
   "common.loading": "加载中…",
   "common.error": "出了点问题",
@@ -109,10 +111,15 @@ export const zh: PartialMessages = {
   "setup.title": "连接你的音乐服务器",
   "setup.subtitle":
     "Kanso 可播放你的 Navidrome（或任何兼容 Subsonic 的）音乐库。",
-  "setup.firstRunHint": "添加第一个服务器，开始聆听。",
   "setup.savedServers": "已保存的服务器",
   "setup.addServer": "添加服务器",
   "setup.editServer": "编辑服务器",
+  "welcome.title": "打造你的 Kanso",
+  "welcome.subtitle":
+    "选择喜欢的外观。更改会立即生效，之后也可在设置中调整。",
+  "welcome.next": "下一步",
+  "welcome.skip": "跳过",
+  "welcome.done": "开始聆听",
 
   "field.serverName": "服务器名称",
   "field.serverNamePlaceholder": "家用服务器",
@@ -411,6 +418,10 @@ export const zh: PartialMessages = {
   "settings.accent.pink": "粉色",
   "settings.accent.mono": "黑白",
   "settings.font.system": "系统默认",
+  "settings.appLayout": "应用布局",
+  "settings.appLayoutHint": "经典侧边栏和页面，或带文字图标菜单与悬浮播放栏的圆角面板。",
+  "settings.appLayout.classic": "经典",
+  "settings.appLayout.panels": "面板",
   "settings.playerLayout": "播放器布局",
   "settings.playerLayoutHint": "将播放栏固定在底部或悬浮显示。",
   "settings.playerLayout.docked": "固定",

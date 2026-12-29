@@ -316,3 +316,16 @@ test("never sends an empty queue, and does nothing while the setting is off", as
   off.sync.dispose();
   off.player.dispose();
 });
+
+test("moving a song saves the new order and place once", async () => {
+  reset();
+  const { player, sync } = await setup();
+  player.playNow(songs("a", "b", "c"), 1);
+  await sleep(60);
+  player.moveInQueue(2, 0);
+  await sleep(250);
+  expect(server.saves.length).toBe(2);
+  expect(server.saves[1]).toMatchObject({ ids: ["c", "a", "b"], index: 2 });
+  sync.dispose();
+  player.dispose();
+});

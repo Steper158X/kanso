@@ -1,4 +1,4 @@
-import { computed, effect, Image, keymap, lifecycle, network, platform, signal, Text, untracked, View, type ViewRef, type JSX } from "nsh";
+import { computed, effect, Image, keymap, lifecycle, network, platform, Scroll, signal, Text, untracked, View, windowSize, type ViewRef, type JSX } from "nsh";
 import { wideLayout } from "./lib/layout";
 import { NavPage, NavStack } from "nsh/base";
 import { Button } from "./components/button";
@@ -11,7 +11,7 @@ import { PlaylistDialogs } from "./components/playlist-dialogs";
 import { SongDialogs } from "./components/song-dialogs";
 import { AlbumDialogs } from "./components/album-menu";
 import { ArtistDialogs } from "./components/artist-menu";
-import { PlayerBar, playerBarSpace } from "./components/player-bar";
+import { PlayerBar, playerBarSpace, type BarInsets } from "./components/player-bar";
 import { initI18n, t, type MessageKey } from "./i18n";
 import {
   glassBackdropOpacity,
@@ -19,7 +19,9 @@ import {
   glassBarStyle,
   glassCanvasStyle,
   glassPopoverStyle,
+  glassShellPanelStyle,
   glassSidebarStyle,
+  isDark,
   isGlass,
   pageBgClass,
 } from "./lib/glass";
@@ -47,12 +49,13 @@ import { SearchPage } from "./routes/search";
 import { SettingsDialog } from "./routes/settings";
 import { HomePage, homeRefreshing, refreshHome } from "./routes/home";
 import { SetupPage } from "./routes/setup";
+import { WelcomeDialog } from "./routes/welcome";
 import { useCoverCache } from "./state/cover-cache";
 import { useDownloads } from "./state/downloads";
 import { initEqualizer } from "./state/equalizer";
 import { useServers } from "./state/servers";
 import { coverSource } from "./components/cover";
-import { initSettings, sideLyrics, sidebarCollapsed, toggleSidebar } from "./state/settings";
+import { initSettings, panelsLayout, railExpanded, sideLyrics, sidebarCollapsed, toggleSidebar, welcome } from "./state/settings";
 import { openSettings, settingsOpen } from "./state/settings-dialog";
 import { toasts } from "./state/toasts";
 
@@ -71,6 +74,8 @@ function boot() {
     await initI18n();
     installRomanizers();
     await useServers().init();
+    // Someone who already has a server set the app up before the popup existed.
+    if (welcome() === "new" && useServers().servers().length > 0) welcome.set("done");
     await useDownloads().init();
     await useCoverCache().init();
     await usePlayer().init();
@@ -327,14 +332,28 @@ const SIDEBAR: { route: Root | "settings"; label: MessageKey; icon: IconName }[]
   { route: "settings", label: "nav.settings", icon: "Settings" },
 ];
 
+const sectionShown = (item: { route: Root | "settings" }) => item.route !== "downloads" || useDownloads().available();
+
+function sectionActive(route: Root | "settings"): boolean {
+  if (route === "settings") return settingsOpen();
+  const routes = useNav().routes();
+  return routes[0]?.name === route && (route !== "home" || routes.length === 1);
+}
+
+function openSection(route: Root | "settings") {
+  if (route === "settings") {
+    openSettings();
+    return;
+  }
+  const nav = useNav();
+  const [root] = nav.routes();
+  // Return to the section's root without remounting it if it's already in the stack.
+  nav.setRoutes([root?.name === route ? root : { name: route }]);
+}
+
 /** StepUnder's sidebar, on wide windows: each entry is the root of the stack. */
 function Sidebar() {
-  const nav = useNav();
-  const active = (route: Root | "settings") => {
-    if (route === "settings") return settingsOpen();
-    const routes = nav.routes();
-    return routes[0]?.name === route && (route !== "home" || routes.length === 1);
-  };
+  const active = sectionActive;
   return (
     <View
       class={`${isGlass() ? "overflow-hidden" : "border-r border-border bg-sidebar"} pb-3 ${ANDROID ? "pt-[calc(env(safe-area-inset-top)+0.75rem)]" : "pt-3"} ${sidebarCollapsed() ? "w-16 items-center" : "w-56"}`}
@@ -355,7 +374,7 @@ function Sidebar() {
           <Icon name={sidebarCollapsed() ? "PanelLeftOpen" : "PanelLeftClose"} size={18} color="muted-foreground" />
         </Button>
       </View>
-      <Each of={SIDEBAR.filter((item) => item.route !== "downloads" || useDownloads().available())}>
+      <Each of={SIDEBAR.filter(sectionShown)}>
         {(item) => (
           <Button
             testID={`side-${item().route}`}
@@ -364,16 +383,7 @@ function Sidebar() {
             class={`mx-2 flex-row items-center gap-3 rounded-(--radius) px-3 py-2 ${
               active(item().route) ? "bg-sidebar-accent" : "active:bg-muted"
             }`}
-            onPress={() => {
-              const route = item().route;
-              if (route === "settings") {
-                openSettings();
-                return;
-              }
-              const [root] = nav.routes();
-              // Return to the section's root without remounting it if it's already in the stack.
-              nav.setRoutes([root?.name === route ? root : { name: route }]);
-            }}
+            onPress={() => openSection(item().route)}
           >
             <Icon name={item().icon} size={18} color={active(item().route) ? "primary" : "muted-foreground"} />
             <If when={!sidebarCollapsed()}>
@@ -382,6 +392,108 @@ function Sidebar() {
           </Button>
         )}
       </Each>
+    </View>
+  );
+}
+
+/** Widths of the panels layout's menu: the rail, and with the names beside the icons. */
+const RAIL_WIDTH = 88;
+const RAIL_EXPANDED_WIDTH = 208;
+const railWidth = () => (railExpanded() ? RAIL_EXPANDED_WIDTH : RAIL_WIDTH);
+/** Windows shorter than this get tighter rail entries, so every section fits. */
+const SHORT_WINDOW = 740;
+
+/** An entry of the panels layout's menu: the icon in a pill with its name below, or beside it when expanded. */
+function RailButton(props: {
+  testID: string;
+  icon: IconName;
+  label: string;
+  accessibilityLabel?: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  const short = () => windowSize().height < SHORT_WINDOW;
+  const icon = () => <Icon name={props.icon} size={19} color={props.active ? "primary" : "muted-foreground"} />;
+  return (
+    <Button
+      testID={props.testID}
+      selected={props.active}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      class={
+        railExpanded()
+          ? `mx-2 flex-row items-center gap-3 rounded-full px-4 ${short() ? "py-1.5" : "py-2.5"} ${
+              props.active ? "bg-sidebar-accent" : "hover:bg-foreground/8 active:bg-foreground/12"
+            }`
+          : `group w-full items-center px-0.5 ${short() ? "" : "gap-0.5 py-0.5"}`
+      }
+      onPress={() => props.onPress()}
+    >
+      <If
+        when={railExpanded()}
+        else={
+          <View
+            class={`rounded-full px-4 ${short() ? "py-1" : "py-1.5"} ${
+              props.active ? "bg-sidebar-accent" : "group-hover:bg-foreground/8 group-active:bg-foreground/12"
+            }`}
+          >
+            {icon()}
+          </View>
+        }
+      >
+        {icon()}
+      </If>
+      <Text
+        class={`line-clamp-1 ${railExpanded() ? "min-w-0 flex-1 text-sm" : `text-center ${short() ? "text-[11px]" : "text-xs"}`} ${
+          props.active ? "font-semibold text-foreground" : railExpanded() ? "text-foreground" : "text-muted-foreground"
+        }`}
+      >
+        {props.label}
+      </Text>
+    </Button>
+  );
+}
+
+/** The panels layout's menu: the same sections as the sidebar, with Settings at the bottom. */
+function Rail() {
+  let column: ViewRef | undefined;
+  effect(() => {
+    railExpanded();
+    column?.animateLayout(PANEL_MOTION);
+  });
+  return (
+    <View
+      ref={(node) => (column = node)}
+      testID="rail"
+      class={`shrink-0 gap-1 overflow-hidden ${ANDROID ? "pt-[calc(env(safe-area-inset-top)+0.5rem)]" : "pt-0.5"}`}
+      style={{ width: railWidth() }}
+    >
+      <RailButton
+        testID="rail-toggle"
+        icon={railExpanded() ? "PanelLeftClose" : "PanelLeftOpen"}
+        label={t(railExpanded() ? "nav.collapseMenu" : "nav.expandMenu")}
+        accessibilityLabel={t(railExpanded() ? "action.collapseSidebar" : "action.expandSidebar")}
+        onPress={() => railExpanded.set(!railExpanded())}
+      />
+      <Scroll class="min-h-0 flex-1" contentClass="gap-1" scrollbar={false}>
+        <Each of={SIDEBAR.filter((item) => item.route !== "settings" && sectionShown(item))}>
+          {(item) => (
+            <RailButton
+              testID={`side-${item().route}`}
+              icon={item().icon}
+              label={t(item().label)}
+              active={sectionActive(item().route)}
+              onPress={() => openSection(item().route)}
+            />
+          )}
+        </Each>
+      </Scroll>
+      <RailButton
+        testID="side-settings"
+        icon="Settings"
+        label={t("nav.settings")}
+        active={sectionActive("settings")}
+        onPress={() => openSection("settings")}
+      />
     </View>
   );
 }
@@ -475,8 +587,20 @@ function GlassBackdrop() {
 
 const PANEL_WIDTH = 320;
 const PANEL_MS = 320;
+const PANEL_MOTION = { type: "bezier" as const, bezier: [0.22, 1, 0.36, 1] as [number, number, number, number], duration: PANEL_MS };
+/** The panels layout: the space between the panels and at the window's edges, and the bar's inside the middle one. */
+const PANEL_GAP = 8;
+const BAR_GAP = 12;
 
-function QueuePanel() {
+/** The queue panel's width: in the panels layout it follows the window, in steps. */
+function queueWidth(): number {
+  if (!panelsLayout()) return PANEL_WIDTH;
+  const { width } = windowSize();
+  return width < 1100 ? 280 : width < 1440 ? PANEL_WIDTH : 360;
+}
+
+/** What the right column shows (queue, lyrics beside it) and whether it is open. */
+function createQueueColumn() {
   const player = usePlayer();
   const lyricsWanted = () => sideLyrics() && !!player.current();
   const queueWanted = () => player.queueOpen();
@@ -490,13 +614,31 @@ function QueuePanel() {
   const showQueue = () => kept().queue;
   // Slides in from the right edge: the column grows while its content glides in with it.
   const { mounted, shown } = presence(open, PANEL_MS);
+  return { mounted, shown, showLyrics, showQueue };
+}
+
+function QueuePanel(props: { column: ReturnType<typeof createQueueColumn> }) {
+  const player = usePlayer();
+  const { mounted, shown, showLyrics, showQueue } = props.column;
   let column: ViewRef | undefined;
   effect(() => {
     shown();
-    column?.animateLayout({ type: "bezier", bezier: [0.22, 1, 0.36, 1], duration: PANEL_MS });
+    column?.animateLayout(PANEL_MOTION);
   });
   // The glass panel floats with an 8px margin on each side.
-  const width = () => (shown() ? PANEL_WIDTH + (isGlass() ? 16 : 0) : 0);
+  const width = () => (shown() ? queueWidth() + (panelsLayout() ? PANEL_GAP : isGlass() ? 16 : 0) : 0);
+  const surface = () =>
+    panelsLayout()
+      ? `overflow-hidden rounded-[20px] ${isGlass() ? "" : "bg-card"}`
+      : isGlass()
+        ? "overflow-hidden"
+        : "border-l border-border bg-sidebar";
+  const surfaceStyle = () => {
+    // The panels layout's bar floats over the middle panel only, so nothing has to clear it here.
+    if (panelsLayout()) return { ...glassShellPanelStyle(), marginLeft: PANEL_GAP };
+    if (isGlass()) return glassSidebarStyle(playerBarSpace());
+    return playerBarSpace() ? { paddingBottom: playerBarSpace() } : undefined;
+  };
   return (
     <If when={mounted()}>
       <View
@@ -506,9 +648,10 @@ function QueuePanel() {
       >
         <View
           testID="queue-panel"
-          class={`w-80 flex-1 pt-2 ${isGlass() ? "overflow-hidden" : "border-l border-border bg-sidebar"}`}
+          class={`flex-1 pt-2 ${surface()}`}
           style={[
-            isGlass() ? glassSidebarStyle(playerBarSpace()) : playerBarSpace() ? { paddingBottom: playerBarSpace() } : undefined,
+            { width: queueWidth() },
+            surfaceStyle(),
             fadeSlideStyle(shown(), { x: 48, ms: PANEL_MS }),
           ]}
         >
@@ -537,8 +680,11 @@ function WindowHeader() {
   return (
     <View
       testID="window-header"
-      class={`shrink-0 flex-row items-center border-b border-border px-3 ${isGlass() ? "" : "bg-background"}`}
-      style={[{ height: integratedTitleBar?.height, paddingRight: win.titleBar().right + 12 }, glassBarStyle({ lighter: true })]}
+      class={`shrink-0 flex-row items-center px-3 ${panelsLayout() ? "" : `border-b border-border ${isGlass() ? "" : "bg-background"}`}`}
+      style={[
+        { height: integratedTitleBar?.height, paddingRight: win.titleBar().right + 12 },
+        panelsLayout() ? undefined : glassBarStyle({ lighter: true }),
+      ]}
       desktop={{ windowDrag: true }}
     >
       <KansoMark size={18} class="mr-2.5" accessibilityLabel={t("app.name")} />
@@ -547,7 +693,20 @@ function WindowHeader() {
   );
 }
 
+/** Wide windows: the menu, the page and the queue side by side, with the player bar below or over them. */
 function WideLibrary() {
+  const player = usePlayer();
+  const queue = createQueueColumn();
+  /**
+   * Where the panels layout's bar sits: inside the middle panel, or across the window over the
+   * full-screen player, which covers every panel.
+   */
+  const barInsets = (): BarInsets | undefined => {
+    if (!panelsLayout()) return undefined;
+    if (player.nowPlayingOpen()) return { left: BAR_GAP, right: BAR_GAP, inPanel: false };
+    const column = queue.shown() ? queueWidth() + PANEL_GAP : 0;
+    return { left: railWidth() + BAR_GAP, right: PANEL_GAP + column + BAR_GAP, inPanel: true };
+  };
   const nav = useNav();
   const activeRoute = () => nav.routes().at(-1);
   const glow = signal<{ route: Route; coverArt?: string }>();
@@ -561,17 +720,35 @@ function WideLibrary() {
     if (route === activeRoute()) untracked(() => glow.set({ route, coverArt }));
   }
   return (
+    <>
     <View class="relative flex-1 overflow-hidden">
       <If when={isGlass() && (activeRoute()?.name === "album" || activeRoute()?.name === "playlist")}>
         <AlbumGlow coverArt={coverArt()} />
       </If>
-      <View class="flex-1 flex-row">
-        <Sidebar />
-        <Library reportGlowCover={reportGlowCover} />
-        <QueuePanel />
+      <View
+        class={`flex-1 flex-row ${
+          panelsLayout()
+            ? `pr-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] ${integratedTitleBar || ANDROID ? "" : "pt-2"}`
+            : ""
+        }`}
+      >
+        <If when={panelsLayout()} else={<Sidebar />}>
+          <Rail />
+        </If>
+        {/* The same view in both layouts, so switching keeps the open pages as they are. */}
+        <View
+          testID="center-panel"
+          class={`min-w-0 flex-1 ${panelsLayout() ? `overflow-hidden rounded-[20px] ${isGlass() ? "" : "bg-card"}` : ""}`}
+          style={panelsLayout() ? glassShellPanelStyle() : undefined}
+        >
+          <Library reportGlowCover={reportGlowCover} />
+        </View>
+        <QueuePanel column={queue} />
       </View>
       <NowPlayingPane bottomInset={playerBarSpace()} />
     </View>
+    <PlayerBar insets={barInsets()} />
+    </>
   );
 }
 
@@ -602,7 +779,11 @@ export function App() {
   });
 
   return (
-    <View class="flex-1 bg-background" style={glassCanvasStyle()}>
+    /* Light mode's panels are white, so the panels layout puts them on a light gray. */
+    <View
+      class={`flex-1 ${panelsLayout() && !isGlass() && !isDark() ? "bg-muted" : "bg-background"}`}
+      style={glassCanvasStyle()}
+    >
       <GlassBackdrop />
       <If when={integratedTitleBar}>
         <WindowHeader />
@@ -610,10 +791,17 @@ export function App() {
       <If when={booted()} else={<View class="flex-1" />}>
         <If when={servers.client()} else={<SetupPage />}>
           <View class="relative flex-1">
-            <If when={wide()} else={<Library />}>
+            <If
+              when={wide()}
+              else={
+                <>
+                  <Library />
+                  <PlayerBar />
+                </>
+              }
+            >
               <WideLibrary />
             </If>
-            <PlayerBar />
           </View>
           <If when={!wide()}>
             <TabBar />
@@ -624,6 +812,7 @@ export function App() {
           <ArtistDialogs />
           <AlbumDialogs />
           <SettingsDialog titleBarHeight={integratedTitleBar?.height} />
+          <WelcomeDialog />
         </If>
       </If>
       <Toasts />

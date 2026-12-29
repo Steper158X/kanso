@@ -94,6 +94,8 @@ export const th: Record<MessageKey, string> = {
   "action.restore": "คืนขนาดหน้าต่าง",
   "action.expandSidebar": "ขยายแถบข้าง",
   "action.collapseSidebar": "ย่อแถบข้าง",
+  "nav.expandMenu": "ขยายเมนู",
+  "nav.collapseMenu": "ย่อเมนู",
 
   "common.loading": "กำลังโหลด…",
   "common.error": "เกิดข้อผิดพลาด",
@@ -109,10 +111,15 @@ export const th: Record<MessageKey, string> = {
   "setup.title": "เชื่อมต่อเซิร์ฟเวอร์เพลงของคุณ",
   "setup.subtitle":
     "Kanso เล่นเพลงจาก Navidrome หรือเซิร์ฟเวอร์ที่รองรับ Subsonic ของคุณ",
-  "setup.firstRunHint": "เพิ่มเซิร์ฟเวอร์แรกเพื่อเริ่มฟังเพลง",
   "setup.savedServers": "เซิร์ฟเวอร์ที่บันทึกไว้",
   "setup.addServer": "เพิ่มเซิร์ฟเวอร์",
   "setup.editServer": "แก้ไขเซิร์ฟเวอร์",
+  "welcome.title": "ปรับ Kanso ให้เป็นแบบของคุณ",
+  "welcome.subtitle":
+    "เลือกหน้าตาที่ชอบ เห็นผลทันที และเปลี่ยนภายหลังได้ในหน้าตั้งค่า",
+  "welcome.next": "ถัดไป",
+  "welcome.skip": "ข้าม",
+  "welcome.done": "เริ่มฟังเพลง",
 
   "field.serverName": "ชื่อเซิร์ฟเวอร์",
   "field.serverNamePlaceholder": "เซิร์ฟเวอร์ที่บ้าน",
@@ -412,6 +419,10 @@ export const th: Record<MessageKey, string> = {
   "settings.accent.pink": "ชมพู",
   "settings.accent.mono": "ขาว-ดำ",
   "settings.font.system": "ค่าเริ่มต้นของระบบ",
+  "settings.appLayout": "เลย์เอาต์ของโปรแกรม",
+  "settings.appLayoutHint": "แถบข้างและหน้าแบบคลาสสิก หรือแผงมุมโค้งพร้อมเมนูไอคอนและแถบเล่นเพลงแบบลอย",
+  "settings.appLayout.classic": "คลาสสิก",
+  "settings.appLayout.panels": "แบบแผง",
   "settings.playerLayout": "รูปแบบแถบเล่นเพลง",
   "settings.playerLayoutHint": "ติดแถบเล่นเพลงไว้ขอบล่าง หรือให้ลอย",
   "settings.playerLayout.docked": "ติดขอบล่าง",

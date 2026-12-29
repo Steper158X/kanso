@@ -1,4 +1,4 @@
-import { openUrl, platform, signal, Text, View, windowSize, type ViewStyle } from "nsh";
+import { computed, effect, openUrl, platform, signal, Text, View, windowSize, type ViewRef, type ViewStyle } from "nsh";
 import { wideLayout } from "../lib/layout";
 import { Button } from "./button";
 import { t } from "../i18n";
@@ -61,8 +61,38 @@ function BarIconButton(props: {
   );
 }
 
+/** Where the panels layout puts the bar: its distance from the window's sides, and whether it is in the middle panel. */
+export interface BarInsets {
+  left: number;
+  right: number;
+  inPanel: boolean;
+}
+
+/**
+ * How much of the song bar fits. The panels layout's bar is as wide as the middle panel, so it gives
+ * up its less used controls as that narrows; all of them are back over the full-screen player.
+ */
+type BarRoom = "full" | "medium" | "small" | "tiny";
+
+function barRoom(insets?: BarInsets): BarRoom {
+  if (!insets) return "full";
+  const width = windowSize().width - insets.left - insets.right;
+  return width >= 820 ? "full" : width >= 640 ? "medium" : width >= 400 ? "small" : "tiny";
+}
+
+/** Glides the bar along when the panels around it open, close or resize; a window resize moves it at once. */
+function glideWithPanels(insets: () => BarInsets | undefined, bar: () => ViewRef | undefined) {
+  const place = computed(() => {
+    const at = insets();
+    return at ? `${at.left}:${at.right}` : "";
+  });
+  effect(() => {
+    if (place()) bar()?.animateLayout({ type: "bezier", bezier: [0.22, 1, 0.36, 1], duration: 320 });
+  });
+}
+
 /** The bar's frame: docked along the bottom, or floating above the content. */
-function barClass() {
+function barClass(insets?: BarInsets) {
   const floating = playerLayout() === "floating";
   if (!floating) {
     return `shrink-0 border-t border-border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] ${isGlass() ? "" : "bg-card"}`;
@@ -70,15 +100,29 @@ function barClass() {
   const surface = isGlass()
     ? ""
     : platform.os === "linux"
-      ? "border-border bg-card"
-      : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
+      ? `border-border ${insets ? "bg-popover" : "bg-card"}`
+      : insets
+        ? "border-border bg-popover/80 hover:bg-popover/90"
+        : "border-border/60 bg-card/85 hover:border-border hover:bg-card/95";
+  if (insets) {
+    // In the middle panel it clears the space below the panel too.
+    const bottom = insets.inPanel
+      ? "mb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+      : "mb-[calc(env(safe-area-inset-bottom)+0.75rem)]";
+    return `absolute bottom-0 ${bottom} z-10 rounded-[36px] border py-2.5 pl-3.5 pr-5 ${surface}`;
+  }
   if (wideLayout()) {
     return `absolute inset-x-3 bottom-0 mb-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 rounded-2xl border px-4 py-3.5 ${surface}`;
   }
   return `absolute inset-x-2 bottom-2 z-10 overflow-hidden rounded-2xl border ${surface}`;
 }
 
-function barStyle(): ViewStyle | undefined {
+function barStyle(insets?: BarInsets): ViewStyle | undefined {
+  const surface = surfaceStyle();
+  return insets ? { ...surface, left: insets.left, right: insets.right } : surface;
+}
+
+function surfaceStyle(): ViewStyle | undefined {
   if (playerLayout() !== "floating") return glassBarStyle();
   if (isGlass()) return glassPanelStyle();
   return {
@@ -107,8 +151,8 @@ function volumeIcon(): IconName {
   return volume < 0.5 ? "Volume1" : "Volume2";
 }
 
-/** Mute and the volume slider, on wide windows. */
-function VolumeControls() {
+/** Mute and the volume slider, on wide windows; `compact` leaves only mute. */
+function VolumeControls(props: { compact?: boolean }) {
   const player = usePlayer();
   return (
     <View class="ml-1 flex-row items-center gap-1.5">
@@ -119,16 +163,18 @@ function VolumeControls() {
         label={t(player.state().muted ? "action.unmute" : "action.mute")}
         onPress={() => player.toggleMute()}
       />
-      <RangeSlider
-        testID="player-volume"
-        compact
-        accessibilityLabel={t("action.volume")}
-        class={windowSize().width >= 840 ? "w-24" : "w-16"}
-        max={1}
-        step={0.01}
-        value={player.state().muted ? 0 : player.state().volume}
-        onChange={(value) => player.setVolume(value)}
-      />
+      <If when={!props.compact}>
+        <RangeSlider
+          testID="player-volume"
+          compact
+          accessibilityLabel={t("action.volume")}
+          class={windowSize().width >= 840 ? "w-24" : "w-16"}
+          max={1}
+          step={0.01}
+          value={player.state().muted ? 0 : player.state().volume}
+          onChange={(value) => player.setVolume(value)}
+        />
+      </If>
     </View>
   );
 }
@@ -147,8 +193,11 @@ function LiveBadge() {
  * and stop. A live stream has no length, so there is no seek bar, no next or
  * previous, and none of a song's actions.
  */
-function StationBar() {
+function StationBar(props: { insets?: BarInsets }) {
   const player = usePlayer();
+  const room = () => barRoom(props.insets);
+  let bar: ViewRef | undefined;
+  glideWithPanels(() => props.insets, () => bar);
   const station = () => player.station();
   const status = () =>
     player.state().error ?? (player.state().loading ? t("stations.connecting") : t("stations.live"));
@@ -171,9 +220,10 @@ function StationBar() {
   );
   return (
     <View
+      ref={(node) => (bar = node)}
       testID="player-bar"
-      class={barClass()}
-      style={barStyle()}
+      class={barClass(props.insets)}
+      style={barStyle(props.insets)}
       onLayout={({ bounds }) => measureBar(bounds.size.height)}
     >
       <View class={`flex-row items-center gap-3 ${wideLayout() ? "" : "px-3.5 py-2.5"}`}>
@@ -211,10 +261,10 @@ function StationBar() {
         >
           <Icon name="Square" size={13} filled color={wideLayout() ? "muted-foreground" : "foreground"} />
         </Button>
-        <If when={wideLayout()}>
+        <If when={wideLayout() && (room() === "full" || room() === "medium")}>
           <View class="flex-1 flex-row items-center justify-end gap-1">
             <SleepTimerControl />
-            <VolumeControls />
+            <VolumeControls compact={room() !== "full"} />
           </View>
         </If>
       </View>
@@ -223,18 +273,23 @@ function StationBar() {
 }
 
 /** The bottom bar: a station's live bar, or the song bar. */
-export function PlayerBar() {
+export function PlayerBar(props: { insets?: BarInsets }) {
   const player = usePlayer();
   return (
-    <If when={player.station()} else={<SongBar />}>
-      <StationBar />
+    <If when={player.station()} else={<SongBar insets={props.insets} />}>
+      <StationBar insets={props.insets} />
     </If>
   );
 }
 
 /** The song bar: 3-column desktop controls (info/actions, transport/seek, utilities/volume) or compact floating bar. */
-function SongBar() {
+function SongBar(props: { insets?: BarInsets }) {
   const player = usePlayer();
+  const room = computed(() => barRoom(props.insets));
+  const small = () => room() === "small" || room() === "tiny";
+  const coverClass = () => `size-12 ${props.insets ? "rounded-full" : "rounded-md"}`;
+  let bar: ViewRef | undefined;
+  glideWithPanels(() => props.insets, () => bar);
   const drag = signal<number | null>(null);
   const likeBusy = signal(false);
 
@@ -257,9 +312,10 @@ function SongBar() {
   return (
     <If when={player.current()}>
       <View
+        ref={(node) => (bar = node)}
         testID="player-bar"
-        class={barClass()}
-        style={barStyle()}
+        class={barClass(props.insets)}
+        style={barStyle(props.insets)}
         onLayout={({ bounds }) => measureBar(bounds.size.height)}
       >
         <If
@@ -328,53 +384,55 @@ function SongBar() {
                 }}
               >
                 <Animate motion={enterFrom({ scale: 0.85 })} replayOn={() => track()?.id}>
-                  <Cover id={track()?.coverArt} size={120} class="size-12 rounded-md" />
+                  <Cover id={track()?.coverArt} size={120} class={coverClass()} />
                 </Animate>
               </Button>
-              <Animate motion={enterFrom({ x: 16 })} replayOn={() => track()?.id} class="min-w-0 shrink gap-0.5">
-                <If
-                  when={track()?.albumId}
-                  else={<Text class="line-clamp-1 text-sm font-semibold text-foreground">{track()?.title ?? ""}</Text>}
-                >
-                  <Button
-                    class="min-w-0 items-start"
-                    onPress={() => {
-                      const current = track();
-                      if (current?.albumId) openAlbum(current.albumId, current.album ?? current.title);
-                    }}
-                  >
-                    <Text class="line-clamp-1 text-sm font-semibold text-foreground hover:text-primary">
-                      {track()?.title ?? ""}
-                    </Text>
-                  </Button>
-                </If>
-                <If
-                  when={!player.state().error}
-                  else={<Text class="line-clamp-1 text-xs text-destructive">{player.state().error}</Text>}
-                >
+              <If when={room() !== "tiny"}>
+                <Animate motion={enterFrom({ x: 16 })} replayOn={() => track()?.id} class="min-w-0 shrink gap-0.5">
                   <If
-                    when={track()?.artistId}
-                    else={
-                      <Text class="line-clamp-1 text-xs text-muted-foreground">
-                        {track() ? artistLine(track()!) : ""}
-                      </Text>
-                    }
+                    when={track()?.albumId}
+                    else={<Text class="line-clamp-1 text-sm font-semibold text-foreground">{track()?.title ?? ""}</Text>}
                   >
                     <Button
                       class="min-w-0 items-start"
                       onPress={() => {
                         const current = track();
-                        if (current?.artistId) openArtist(current.artistId, artistLine(current));
+                        if (current?.albumId) openAlbum(current.albumId, current.album ?? current.title);
                       }}
                     >
-                      <Text class="line-clamp-1 text-xs text-muted-foreground hover:text-foreground">
-                        {track() ? artistLine(track()!) : ""}
+                      <Text class="line-clamp-1 text-sm font-semibold text-foreground hover:text-primary">
+                        {track()?.title ?? ""}
                       </Text>
                     </Button>
                   </If>
-                </If>
-              </Animate>
-              <If when={track()}>
+                  <If
+                    when={!player.state().error}
+                    else={<Text class="line-clamp-1 text-xs text-destructive">{player.state().error}</Text>}
+                  >
+                    <If
+                      when={track()?.artistId}
+                      else={
+                        <Text class="line-clamp-1 text-xs text-muted-foreground">
+                          {track() ? artistLine(track()!) : ""}
+                        </Text>
+                      }
+                    >
+                      <Button
+                        class="min-w-0 items-start"
+                        onPress={() => {
+                          const current = track();
+                          if (current?.artistId) openArtist(current.artistId, artistLine(current));
+                        }}
+                      >
+                        <Text class="line-clamp-1 text-xs text-muted-foreground hover:text-foreground">
+                          {track() ? artistLine(track()!) : ""}
+                        </Text>
+                      </Button>
+                    </If>
+                  </If>
+                </Animate>
+              </If>
+              <If when={track() && room() === "full"}>
                 <TrackMenu
                   testID="player-menu"
                   icon="EllipsisVertical"
@@ -384,41 +442,47 @@ function SongBar() {
                   onPlay={() => (player.playing() ? player.seek(0) : player.play())}
                 />
               </If>
-              <Button
-                testID="player-like"
-                selected={starred()}
-                busy={likeBusy()}
-                accessibilityLabel={t(starred() ? "action.unlike" : "action.like")}
-                class="shrink-0 rounded-md p-1.5 hover:bg-muted/70 active:bg-muted"
-                onPress={onLike}
-              >
-                <Icon
-                  name="Heart"
-                  size={17}
-                  filled={starred()}
-                  color={starred() ? "primary" : "muted-foreground"}
-                />
-              </Button>
+              <If when={!small()}>
+                <Button
+                  testID="player-like"
+                  selected={starred()}
+                  busy={likeBusy()}
+                  accessibilityLabel={t(starred() ? "action.unlike" : "action.like")}
+                  class="shrink-0 rounded-md p-1.5 hover:bg-muted/70 active:bg-muted"
+                  onPress={onLike}
+                >
+                  <Icon
+                    name="Heart"
+                    size={17}
+                    filled={starred()}
+                    color={starred() ? "primary" : "muted-foreground"}
+                  />
+                </Button>
+              </If>
             </View>
 
             <View class="min-w-0 flex-[1.4] max-w-[560px] items-center gap-1">
               <View class="flex-row items-center justify-center gap-1">
-                <BarIconButton
-                  testID="player-stop"
-                  icon="Square"
-                  size={13}
-                  filled
-                  label={t("action.stop")}
-                  onPress={() => player.stop()}
-                />
-                <BarIconButton
-                  testID="player-shuffle"
-                  icon="Shuffle"
-                  size={16}
-                  active={player.state().shuffle}
-                  label={t("action.shuffle")}
-                  onPress={() => player.toggleShuffle()}
-                />
+                <If when={room() === "full"}>
+                  <BarIconButton
+                    testID="player-stop"
+                    icon="Square"
+                    size={13}
+                    filled
+                    label={t("action.stop")}
+                    onPress={() => player.stop()}
+                  />
+                </If>
+                <If when={!small()}>
+                  <BarIconButton
+                    testID="player-shuffle"
+                    icon="Shuffle"
+                    size={16}
+                    active={player.state().shuffle}
+                    label={t("action.shuffle")}
+                    onPress={() => player.toggleShuffle()}
+                  />
+                </If>
                 <BarIconButton
                   testID="player-prev"
                   icon="SkipBack"
@@ -450,26 +514,30 @@ function SongBar() {
                   label={t("action.next")}
                   onPress={() => player.next()}
                 />
-                <BarIconButton
-                  testID="player-repeat"
-                  icon={player.state().repeat === "one" ? "Repeat1" : "Repeat"}
-                  size={16}
-                  active={player.state().repeat !== "off"}
-                  label={t("action.repeat")}
-                  onPress={() => player.cycleRepeat()}
-                />
-                <BarIconButton
-                  testID="player-automix"
-                  icon="Infinity"
-                  size={17}
-                  active={player.state().radio}
-                  label={t("action.autoMix")}
-                  onPress={() => {
-                    const current = track();
-                    if (player.state().radio) player.stopRadio();
-                    else if (current) player.startRadio(current);
-                  }}
-                />
+                <If when={!small()}>
+                  <BarIconButton
+                    testID="player-repeat"
+                    icon={player.state().repeat === "one" ? "Repeat1" : "Repeat"}
+                    size={16}
+                    active={player.state().repeat !== "off"}
+                    label={t("action.repeat")}
+                    onPress={() => player.cycleRepeat()}
+                  />
+                </If>
+                <If when={room() === "full"}>
+                  <BarIconButton
+                    testID="player-automix"
+                    icon="Infinity"
+                    size={17}
+                    active={player.state().radio}
+                    label={t("action.autoMix")}
+                    onPress={() => {
+                      const current = track();
+                      if (player.state().radio) player.stopRadio();
+                      else if (current) player.startRadio(current);
+                    }}
+                  />
+                </If>
               </View>
               <View class="w-full flex-row items-center gap-2.5">
                 <Text
@@ -502,16 +570,20 @@ function SongBar() {
               </View>
             </View>
 
-            <View class="min-w-0 flex-1 flex-row items-center justify-end gap-1">
-              <SleepTimerControl />
-              <BarIconButton
-                testID="player-lyrics"
-                icon="MicVocal"
-                size={17}
-                active={player.lyricsOpen() && player.nowPlayingOpen()}
-                label={t("player.lyrics")}
-                onPress={() => player.toggleLyrics()}
-              />
+            <View class={`min-w-0 flex-row items-center justify-end gap-1 ${small() ? "shrink-0" : "flex-1"}`}>
+              <If when={!small()}>
+                <SleepTimerControl />
+              </If>
+              <If when={room() !== "tiny"}>
+                <BarIconButton
+                  testID="player-lyrics"
+                  icon="MicVocal"
+                  size={17}
+                  active={player.lyricsOpen() && player.nowPlayingOpen()}
+                  label={t("player.lyrics")}
+                  onPress={() => player.toggleLyrics()}
+                />
+              </If>
               <Button
                 testID="player-queue"
                 selected={queueShown()}
@@ -545,7 +617,9 @@ function SongBar() {
                   </Animate>
                 </If>
               </Button>
-              <VolumeControls />
+              <If when={!small()}>
+                <VolumeControls compact={room() !== "full"} />
+              </If>
             </View>
           </View>
         </If>

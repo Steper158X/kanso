@@ -16,7 +16,7 @@ type App = Awaited<ReturnType<typeof open>>;
 type State = { enabled: boolean; gains: number[]; attached: number };
 
 async function connect(size: { width?: number; height?: number } = {}) {
-  const app = await open("./App.tsx", { network, ...size });
+  const app = await open("./App.tsx", { network, storage: { "kanso:welcome": '"done"' }, ...size });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");

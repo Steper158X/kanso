@@ -26,6 +26,7 @@ import {
   DEFAULT_GLASS_BRIGHTNESS_LIGHT,
   MAX_GLASS_BLUR,
   accent,
+  appLayout,
   downloadFormat,
   downloadOnStar,
   font,
@@ -35,6 +36,7 @@ import {
   glassBrightnessLight,
   glassSupported,
   maxBitRate,
+  panelsLayout,
   playerLayout,
   preferLocal,
   lrclibLyrics,
@@ -64,6 +66,7 @@ import {
   theme,
   uiStyle,
   type Accent,
+  type AppLayout,
   type Font,
   type LyricsBlur,
   type LyricsMode,
@@ -78,7 +81,7 @@ import { closeSettings, openSettings, settingsOpen, settingsSection, type Settin
 import { toast } from "../state/toasts";
 import { belowTitleBar, centerBelowTitleBar, PopupDialog, TitleBarGap } from "../components/title-bar";
 
-const FONT_NAMES: Record<Exclude<Font, "system">, string> = { sarabun: "Sarabun", inter: "Inter", prompt: "Prompt" };
+export const FONT_NAMES: Record<Exclude<Font, "system">, string> = { sarabun: "Sarabun", inter: "Inter", prompt: "Prompt" };
 const BITRATES = [0, 320, 256, 192, 128, 96];
 const FORMATS: StreamFormat[] = ["raw", "mp3", "aac", "opus", "flac"];
 
@@ -147,7 +150,7 @@ function Row(props: { label: string; hint?: string; children?: JSX.Element }) {
   );
 }
 
-function Choice<T extends string | number>(props: {
+export function Choice<T extends string | number>(props: {
   testID?: string;
   label: string;
   value: T;
@@ -446,6 +449,30 @@ function ServersGroup(props: { titleBarHeight?: number }) {
   );
 }
 
+/** The accent colors as round swatches. */
+export function AccentPicker() {
+  return (
+    <View class="flex-row flex-wrap gap-3">
+      <Each of={Object.keys(ACCENT_HUES) as Accent[]}>
+        {(value) => (
+          <Button
+            testID={`accent-${value()}`}
+            selected={accent() === value()}
+            accessibilityLabel={t(`settings.accent.${value()}` as MessageKey)}
+            class={`size-8 rounded-full border-2 ${accent() === value() ? "border-foreground" : value() === "mono" ? "border-border" : "border-transparent"}`}
+            style={
+              value() === "mono"
+                ? { backgroundImage: "linear-gradient(135deg, oklch(1 0 0) 50%, oklch(0.16 0.006 286) 50%)" }
+                : { backgroundColor: `oklch(0.62 0.19 ${ACCENT_HUES[value()]})` }
+            }
+            onPress={() => accent.set(value())}
+          />
+        )}
+      </Each>
+    </View>
+  );
+}
+
 function AppearanceGroup() {
   const brightness = () => (isDark() ? glassBrightness() : glassBrightnessLight());
   const defaultBrightness = () => (isDark() ? DEFAULT_GLASS_BRIGHTNESS : DEFAULT_GLASS_BRIGHTNESS_LIGHT);
@@ -486,23 +513,8 @@ function AppearanceGroup() {
         </If>
         <View class="gap-2 py-3">
           <Text class="px-3 text-foreground">{t("settings.accent")}</Text>
-          <View class="flex-row flex-wrap gap-3 px-3">
-            <Each of={Object.keys(ACCENT_HUES) as Accent[]}>
-              {(value) => (
-                <Button
-                  testID={`accent-${value()}`}
-                  selected={accent() === value()}
-                  accessibilityLabel={t(`settings.accent.${value()}` as MessageKey)}
-                  class={`size-8 rounded-full border-2 ${accent() === value() ? "border-foreground" : "border-transparent"}`}
-                  style={
-                    value() === "mono"
-                      ? { backgroundImage: "linear-gradient(135deg, oklch(1 0 0) 50%, oklch(0.16 0.006 286) 50%)" }
-                      : { backgroundColor: `oklch(0.62 0.19 ${ACCENT_HUES[value()]})` }
-                  }
-                  onPress={() => accent.set(value())}
-                />
-              )}
-            </Each>
+          <View class="px-3">
+            <AccentPicker />
           </View>
         </View>
         <Row label={t("settings.font")} hint={t("settings.fontHint")}>
@@ -553,18 +565,33 @@ function AppearanceGroup() {
 
       <If when={wideLayout()}>
         <Group title={t("settings.group.layout")}>
-          <Row label={t("settings.playerLayout")} hint={t("settings.playerLayoutHint")}>
-            <Choice<PlayerLayout>
-              testID="settings-player-layout"
-              label={t("settings.playerLayout")}
-              value={playerLayout()}
-              onChange={(value) => setPlayerLayout(value)}
+          <Row label={t("settings.appLayout")} hint={t("settings.appLayoutHint")}>
+            <Choice<AppLayout>
+              testID="settings-app-layout"
+              label={t("settings.appLayout")}
+              value={appLayout()}
+              onChange={(value) => appLayout.set(value)}
               options={[
-                { value: "docked", label: t("settings.playerLayout.docked") },
-                { value: "floating", label: t("settings.playerLayout.floating") },
+                { value: "classic", label: t("settings.appLayout.classic") },
+                { value: "panels", label: t("settings.appLayout.panels") },
               ]}
             />
           </Row>
+          {/* The panels layout always floats the bar inside its middle panel; the choice is kept for the classic one. */}
+          <If when={!panelsLayout()}>
+            <Row label={t("settings.playerLayout")} hint={t("settings.playerLayoutHint")}>
+              <Choice<PlayerLayout>
+                testID="settings-player-layout"
+                label={t("settings.playerLayout")}
+                value={playerLayout()}
+                onChange={(value) => setPlayerLayout(value)}
+                options={[
+                  { value: "docked", label: t("settings.playerLayout.docked") },
+                  { value: "floating", label: t("settings.playerLayout.floating") },
+                ]}
+              />
+            </Row>
+          </If>
           <Row label={t("settings.nowPlayingStyle")} hint={t("settings.nowPlayingStyleHint")}>
             <Choice<NowPlayingStyle>
               testID="settings-now-playing-style"
