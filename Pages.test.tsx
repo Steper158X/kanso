@@ -39,7 +39,7 @@ const network = {
 
 // MenuButton opens only on a desktop headless (phones show the system's menu).
 async function connect(platform?: "windows", size: { width?: number; height?: number } = {}, extra: Record<string, unknown> = {}) {
-  const app = await open("./App.tsx", { network: { ...network, ...extra }, platform, ...size });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, network: { ...network, ...extra }, platform, ...size });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");
@@ -390,7 +390,7 @@ test("hides Liquid Glass controls and ignores saved glass style on Linux", async
     width: 1280,
     height: 800,
     network,
-    storage: { "kanso:uiStyle": "\"glass\"" },
+    storage: { "kanso:welcome": '"done"', "kanso:uiStyle": "\"glass\"" },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -410,6 +410,7 @@ test("hides Liquid Glass controls and ignores saved glass style on Linux", async
 
 test("home title shows server name, album header shows back icon only, and Liquid Glass main area has no opaque background", async () => {
   const app = await open("./App.tsx", {
+    storage: { "kanso:welcome": '"done"' },
     platform: "windows",
     width: 1280,
     height: 800,
@@ -542,7 +543,7 @@ test("keeps the floating player bar opaque on Linux", async () => {
     width: 1280,
     height: 800,
     network,
-    storage: { "kanso:playerLayout": '"floating"' },
+    storage: { "kanso:welcome": '"done"', "kanso:playerLayout": '"floating"' },
   });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
@@ -629,7 +630,7 @@ test("desktop player bar arranges 3 columns and drives transport, queue, lyrics 
 });
 
 test("draws the full screen player backdrop without a blur on Linux", async () => {
-  const app = await open("./App.tsx", { platform: "linux", width: 1280, height: 800, network });
+  const app = await open("./App.tsx", { storage: { "kanso:welcome": '"done"' }, platform: "linux", width: 1280, height: 800, network });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");

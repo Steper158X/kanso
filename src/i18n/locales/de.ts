@@ -111,10 +111,15 @@ export const de: PartialMessages = {
   "setup.title": "Verbinde deinen Musikserver",
   "setup.subtitle":
     "Kanso spielt deine Navidrome-Mediathek (oder jede Subsonic-kompatible).",
-  "setup.firstRunHint": "Füge deinen ersten Server hinzu, um loszulegen.",
   "setup.savedServers": "Gespeicherte Server",
   "setup.addServer": "Server hinzufügen",
   "setup.editServer": "Server bearbeiten",
+  "welcome.title": "Richte Kanso nach deinem Geschmack ein",
+  "welcome.subtitle":
+    "Wähle das Aussehen. Änderungen sind sofort sichtbar und lassen sich später in den Einstellungen anpassen.",
+  "welcome.next": "Weiter",
+  "welcome.skip": "Überspringen",
+  "welcome.done": "Musik hören",
 
   "field.serverName": "Servername",
   "field.serverNamePlaceholder": "Heimserver",

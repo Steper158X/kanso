@@ -16,7 +16,7 @@ async function openQueue(options: Options = {}) {
     platform,
     width,
     height,
-    storage: { "kanso:appLayout": JSON.stringify(layout) },
+    storage: { "kanso:welcome": '"done"', "kanso:appLayout": JSON.stringify(layout) },
     network: {
       "GET https://music.test/rest/ping*": ok(),
       "GET https://music.test/rest/scrobble*": ok(),

@@ -41,6 +41,8 @@ export const isMonoAccent = (value: Accent = accent()) => value === "mono";
 
 /** How wide windows are arranged: the sidebar beside full-height pages, or an icon rail beside rounded panels. */
 export type AppLayout = "classic" | "panels";
+/** The first-run popup of display settings: not due yet, waiting to be answered, or answered. */
+export type Welcome = "new" | "pending" | "done";
 /** Player bar style: attached to the bottom edge, or a floating card. */
 export type PlayerLayout = "docked" | "floating";
 /** Corners of album and playlist artwork: rounded, or square. */
@@ -155,6 +157,8 @@ function setting<T>(key: string, fallback: T, parse: Parse<T>, onChange?: (value
 export const theme = setting<Theme>("theme", "dark", oneOf(["dark", "light", "system"] as const), (value) =>
   setColorScheme(value),
 );
+/** Saved, so closing the app with the popup open shows it again next time. */
+export const welcome = setting<Welcome>("welcome", "new", oneOf(["new", "pending", "done"] as const));
 export const scrobble = setting("scrobble", true, optOut);
 /** Save the play queue on the server and continue one saved by another device. */
 export const queueSync = setting("queueSync", true, optOut);

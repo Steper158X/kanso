@@ -23,7 +23,7 @@ type App = Awaited<ReturnType<typeof open>>;
 
 async function connect(options: { storage?: Record<string, string>; width?: number; height?: number; platform?: "windows" | "linux" } = {}) {
   const { storage = { "kanso:appLayout": '"panels"' }, width = 1280, height = 800, platform = "windows" } = options;
-  const app = await open("./App.tsx", { network, platform, width, height, storage });
+  const app = await open("./App.tsx", { network, platform, width, height, storage: { "kanso:welcome": '"done"', ...storage } });
   await app.waitFor("id:server-url");
   await app.type("id:server-url", "music.test");
   await app.type("id:server-username", "me");

@@ -111,10 +111,15 @@ export const pt: PartialMessages = {
   "setup.title": "Conecte seu servidor de música",
   "setup.subtitle":
     "O Kanso reproduz sua biblioteca do Navidrome (ou de qualquer servidor compatível com Subsonic).",
-  "setup.firstRunHint": "Adicione seu primeiro servidor para começar a ouvir.",
   "setup.savedServers": "Servidores salvos",
   "setup.addServer": "Adicionar servidor",
   "setup.editServer": "Editar servidor",
+  "welcome.title": "Deixe o Kanso do seu jeito",
+  "welcome.subtitle":
+    "Escolha a aparência. As mudanças aparecem na hora e podem ser alteradas depois nas configurações.",
+  "welcome.next": "Avançar",
+  "welcome.skip": "Pular",
+  "welcome.done": "Começar a ouvir",
 
   "field.serverName": "Nome do servidor",
   "field.serverNamePlaceholder": "Servidor de casa",

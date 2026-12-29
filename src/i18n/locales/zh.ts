@@ -111,10 +111,15 @@ export const zh: PartialMessages = {
   "setup.title": "连接你的音乐服务器",
   "setup.subtitle":
     "Kanso 可播放你的 Navidrome（或任何兼容 Subsonic 的）音乐库。",
-  "setup.firstRunHint": "添加第一个服务器，开始聆听。",
   "setup.savedServers": "已保存的服务器",
   "setup.addServer": "添加服务器",
   "setup.editServer": "编辑服务器",
+  "welcome.title": "打造你的 Kanso",
+  "welcome.subtitle":
+    "选择喜欢的外观。更改会立即生效，之后也可在设置中调整。",
+  "welcome.next": "下一步",
+  "welcome.skip": "跳过",
+  "welcome.done": "开始聆听",
 
   "field.serverName": "服务器名称",
   "field.serverNamePlaceholder": "家用服务器",
